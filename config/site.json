@@ -9,10 +9,10 @@
     "pro_monthly_usd": 19,
     "pro_annual_usd": 149,
     "digital_kit_usd": 39,
-    "polar_pro_monthly_url": "https://polar.sh/perpedge/pro-monthly",
-    "polar_pro_annual_url": "https://polar.sh/perpedge/pro-annual",
-    "polar_kit_url": "https://polar.sh/perpedge/risk-toolkit",
-    "usdc_checkout_url": "https://nowpayments.io/payment/?iid=REPLACE_WITH_YOUR_ID"
+    "polar_pro_monthly_url": "https://buy.polar.sh/polar_cl_6ztcjt5E3cHuaIMbH5gabKGYM1da0Lf6UzgaY0ZX8VF",
+    "polar_pro_annual_url": "https://buy.polar.sh/polar_cl_VLdBVvNpWw5XGzKP9fXIHhU1r8KR3cQZAt23B1YRjGr",
+    "polar_kit_url": "https://buy.polar.sh/polar_cl_XAcpPDdZxaGbQ4s6xbsiywNcm8rFfRY699hdf0pHvdz",
+    "usdc_checkout_url": ""
   },
   "api_endpoint": "/api",
   "alert_thresholds": {

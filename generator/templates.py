@@ -648,6 +648,12 @@ def render_base_layout(
     )
     pricing = site_cfg["pricing"]
     brand = esc(site_cfg["brand_name"])
+    usdc_url = (pricing.get("usdc_checkout_url") or "").strip()
+    usdc_modal_btn = (
+        f'<a href="{esc(usdc_url)}" target="_blank" rel="noopener" class="btn btn-ghost" style="width:100%;margin-bottom:16px;">Prefer Crypto? Pay with USDC / USDT (Instant Activation)</a>'
+        if usdc_url and "REPLACE_WITH" not in usdc_url
+        else ""
+    )
 
     popular_funding = "".join(
         f'<li><a href="{prefix}funding-rate/{c["slug"]}/">{esc(c["symbol"])} Funding Rate Arb</a></li>'
@@ -781,7 +787,7 @@ def render_base_layout(
           <a href="{esc(pricing['polar_pro_annual_url'])}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Pay Annual (Polar)</a>
         </div>
       </div>
-      <a href="{esc(pricing['usdc_checkout_url'])}" target="_blank" rel="noopener" class="btn btn-ghost" style="width:100%;margin-bottom:16px;">Prefer Crypto? Pay with USDC / USDT (Instant Activation)</a>
+      {usdc_modal_btn}
       <form onsubmit="activateProKey(event)" style="border-top:1px solid var(--border);padding-top:14px;">
         <label style="font-size:12px;color:var(--muted);display:block;margin-bottom:6px;">Already have a Pro license key?</label>
         <div style="display:flex;gap:8px;">
@@ -1532,6 +1538,12 @@ def render_pro_page(
 ) -> str:
     p = site_cfg["pricing"]
     partners = affiliates_cfg["partners"]
+    usdc_url = (p.get("usdc_checkout_url") or "").strip()
+    usdc_pro_btn = (
+        f'<a href="{esc(usdc_url)}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">Pay with USDC / USDT</a>'
+        if usdc_url and "REPLACE_WITH" not in usdc_url
+        else f'<a href="{esc(p["polar_pro_annual_url"])}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">Or Pay Annual (${p["pro_annual_usd"]}/yr · Save 35%)</a>'
+    )
 
     body = f"""
     <section class="hero" style="text-align:center;">
@@ -1569,7 +1581,7 @@ def render_pro_page(
         </ul>
         <div style="display:grid;gap:8px;margin-top:auto;">
           <a href="{esc(p['polar_pro_monthly_url'])}" target="_blank" rel="noopener" class="btn btn-primary">Start Pro (${p['pro_monthly_usd']}/mo · Card)</a>
-          <a href="{esc(p['usdc_checkout_url'])}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">Pay with USDC / USDT</a>
+          {usdc_pro_btn}
         </div>
       </div>
 

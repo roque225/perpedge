@@ -58,22 +58,22 @@
     "ledger": {
       "name": "Ledger Hardware Wallet",
       "category": "Security",
-      "affiliate_url": "https://shop.ledger.com/?r=YOUR_REF_CODE",
+      "affiliate_url": "https://shop.ledger.com/",
       "cta_label": "Secure Your Margin Profits with Ledger",
       "payout_note": "10%+ per sale"
     },
     "koinly": {
       "name": "Koinly Crypto Tax",
       "category": "Tax & PnL",
-      "affiliate_url": "https://koinly.io/?via=YOUR_REF_CODE",
+      "affiliate_url": "https://koinly.io/",
       "cta_label": "Auto-Generate Futures & Perp Tax Reports",
       "payout_note": "20%–40% recurring commission"
     },
     "tradingview": {
       "name": "TradingView",
       "category": "Charting",
-      "affiliate_url": "https://www.tradingview.com/?aff_id=YOUR_REF_CODE",
-      "cta_label": "Chart Perpetuals on TradingView ($15 Credit)",
+      "affiliate_url": "https://www.tradingview.com/",
+      "cta_label": "Chart Perpetuals on TradingView",
       "payout_note": "30% recurring subscription commission"
     }
   }
