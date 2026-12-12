@@ -10,6 +10,7 @@ import json
 import os
 import sqlite3
 import ssl
+import urllib.error
 import urllib.request
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
@@ -91,6 +92,14 @@ def format_telegram_alert(opp: Dict[str, Any], tier: str, site_cfg: Dict[str, An
     )
 
 
+def _normalize_chat_id(raw: str) -> str:
+    """Clean accidental '#' prefix, whitespace, or full Telegram Web URL from chat IDs."""
+    val = (raw or "").strip()
+    if "#" in val:
+        val = val.split("#", 1)[1].strip()
+    return val
+
+
 def _post_json(url: str, payload: dict) -> int:
     data = json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(
@@ -100,8 +109,12 @@ def _post_json(url: str, payload: dict) -> int:
         method="POST",
     )
     ctx = ssl.create_default_context()
-    with urllib.request.urlopen(req, timeout=8, context=ctx) as resp:
-        return resp.status
+    try:
+        with urllib.request.urlopen(req, timeout=8, context=ctx) as resp:
+            return resp.status
+    except urllib.error.HTTPError as exc:
+        body = exc.read().decode("utf-8", errors="ignore")[:220]
+        raise RuntimeError(f"HTTP {exc.code}: {body}") from exc
 
 
 def dispatch_alerts(snapshot: Dict[str, Any], dry_run: bool = False, db_path: Path = STATE_DB) -> Dict[str, Any]:
@@ -111,8 +124,8 @@ def dispatch_alerts(snapshot: Dict[str, Any], dry_run: bool = False, db_path: Pa
 
     thresholds = site_cfg["alert_thresholds"]
     bot_token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
-    free_chat = os.environ.get("TELEGRAM_FREE_CHAT_ID", "").strip()
-    pro_chat = os.environ.get("TELEGRAM_PRO_CHAT_ID", "").strip()
+    free_chat = _normalize_chat_id(os.environ.get("TELEGRAM_FREE_CHAT_ID", ""))
+    pro_chat = _normalize_chat_id(os.environ.get("TELEGRAM_PRO_CHAT_ID", ""))
     discord_url = os.environ.get("DISCORD_WEBHOOK_URL", "").strip()
 
     conn = _init_db(db_path)
@@ -139,7 +152,7 @@ def dispatch_alerts(snapshot: Dict[str, Any], dry_run: bool = False, db_path: Pa
                         )
                         delivered = True
                     except Exception as exc:
-                        errors.append(f"pro:{sym}:{str(exc)[:100]}")
+                        errors.append(f"pro:{sym}:{str(exc)[:240]}")
                         delivered = False
                 if not dry_run and discord_url:
                     try:
@@ -168,7 +181,7 @@ def dispatch_alerts(snapshot: Dict[str, Any], dry_run: bool = False, db_path: Pa
                         )
                         delivered = True
                     except Exception as exc:
-                        errors.append(f"free:{sym}:{str(exc)[:100]}")
+                        errors.append(f"free:{sym}:{str(exc)[:240]}")
                         delivered = False
                 if dry_run or delivered:
                     _record_sent(conn, "free", sym, spread)
