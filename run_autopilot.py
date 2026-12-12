@@ -28,6 +28,7 @@ from engine.market_data import collect_market_snapshot
 from generator.build_site import build_site, DIST_DIR
 from bot.alert_engine import dispatch_alerts
 from bot.content_factory import generate_daily_content_pack
+from bot.x_autoposter import run_x_autoposter
 
 
 def serve_dist(port: int) -> None:
@@ -64,32 +65,36 @@ def main() -> None:
         return
 
     use_live = args.live and not args.offline
-    print(f"[1/4] Collecting perpetual funding market data (live={use_live})...")
+    print(f"[1/5] Collecting perpetual funding market data (live={use_live})...")
     snapshot = collect_market_snapshot(live=use_live, save=True)
     print(
         f"      Source: {snapshot['source']} | Coins: {snapshot['total_coins']} | "
         f"Top Spread: +{snapshot['top_spread_apr']:.2f}% APR"
     )
 
-    print("[2/4] Building programmatic SEO site + SVG social cards...")
+    print("[2/5] Building programmatic SEO site + SVG social cards...")
     build_stats = build_site(snapshot=snapshot)
     print(
         f"      Generated {build_stats['pages_generated']} HTML pages + "
         f"{build_stats['cards_generated']} SVG cards in {build_stats['dist_dir']}"
     )
 
-    print("[3/4] Running automated alert engine (SQLite deduplicated)...")
+    print("[3/5] Running automated alert engine (SQLite deduplicated)...")
     alert_stats = dispatch_alerts(snapshot=snapshot, dry_run=(args.dry_run_alerts or args.offline))
     print(
         f"      Triggered: {alert_stats['alerts_triggered']} alerts | "
         f"Cooldown-skipped: {alert_stats['dedup_skipped']}"
     )
 
-    print("[4/4] Generating daily social content & newsletter pack...")
+    print("[4/5] Generating daily social content & newsletter pack...")
     content_stats = generate_daily_content_pack(snapshot=snapshot, send_newsletter=args.send_newsletter)
     print(f"      Pack saved to: {content_stats['output_dir']}")
     for fpath in content_stats["files"]:
         print(f"      - {fpath}")
+
+    print("[5/5] Running X (Twitter) auto-poster (10h cooldown)...")
+    x_stats = run_x_autoposter(snapshot=snapshot, dry_run=(args.dry_run_alerts or args.offline))
+    print(f"      Status: {x_stats['status']} | Posted: {x_stats['posted']}" + (f" | Tweet ID: {x_stats['tweet_id']}" if x_stats.get("tweet_id") else ""))
 
     if args.serve:
         serve_dist(args.port)

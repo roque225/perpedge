@@ -23,6 +23,7 @@ from engine.market_data import collect_market_snapshot
 from generator.build_site import build_site, DIST_DIR
 from bot.alert_engine import dispatch_alerts
 from bot.content_factory import generate_daily_content_pack
+from bot.x_autoposter import build_oauth1_header, compose_tweet, run_x_autoposter
 
 
 class TestCalculators(unittest.TestCase):
@@ -159,6 +160,42 @@ class TestEndToEndPipeline(unittest.TestCase):
         )
         self.assertIn("PerpEdge Monte Carlo Risk Simulation", res.stdout)
         self.assertIn("Half-Kelly", res.stdout)
+
+    def test_x_autoposter_oauth_styles_and_cooldown(self):
+        # Deterministic OAuth 1.0a header check
+        hdr = build_oauth1_header(
+            method="POST",
+            url="https://api.x.com/2/tweets",
+            consumer_key="ck",
+            consumer_secret="cs",
+            access_token="at",
+            access_token_secret="as",
+            nonce="fixednonce123",
+            timestamp="1700000000",
+        )
+        self.assertTrue(hdr.startswith("OAuth "))
+        self.assertIn('oauth_signature_method="HMAC-SHA1"', hdr)
+        self.assertIn('oauth_signature="', hdr)
+
+        snap = collect_market_snapshot(live=False, save=False)
+        with open(BASE_DIR / "config" / "site.json", "r", encoding="utf-8") as f:
+            site_cfg = json.load(f)
+
+        # Verify all 3 rotating tweet formats fit <= 280 chars and contain real domain
+        for style_i in range(3):
+            tw = compose_tweet(snap, site_cfg, style_index=style_i)
+            self.assertGreater(len(tw), 50)
+            self.assertLessEqual(len(tw), 280)
+            self.assertIn(site_cfg["domain"], tw)
+
+        # Verify SQLite 10-hour cooldown deduplication
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_db = Path(tmpdir) / "x_state.db"
+            r1 = run_x_autoposter(snap, dry_run=True, min_hours=10, db_path=tmp_db)
+            self.assertEqual(r1["status"], "dry_run")
+            self.assertIn(site_cfg["domain"], r1["text"])
+            r2 = run_x_autoposter(snap, dry_run=True, min_hours=10, db_path=tmp_db)
+            self.assertEqual(r2["status"], "cooldown_skipped")
 
 
 if __name__ == "__main__":

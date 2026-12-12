@@ -29,7 +29,7 @@ jobs:
           restore-keys: |
             perpedge-state-v1-
 
-      - name: Run PerpEdge Autopilot (Live Fetch + pSEO Build + Alerts + Content)
+      - name: Run PerpEdge Autopilot (Live Fetch + pSEO Build + Alerts + X Auto-Post + Content)
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_FREE_CHAT_ID: ${{ secrets.TELEGRAM_FREE_CHAT_ID }}
@@ -37,6 +37,10 @@ jobs:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           DIGEST_TEST_TO: ${{ secrets.DIGEST_TEST_TO }}
+          X_API_KEY: ${{ secrets.X_API_KEY }}
+          X_API_SECRET: ${{ secrets.X_API_SECRET }}
+          X_ACCESS_TOKEN: ${{ secrets.X_ACCESS_TOKEN }}
+          X_ACCESS_TOKEN_SECRET: ${{ secrets.X_ACCESS_TOKEN_SECRET }}
         run: |
           python3 run_autopilot.py --all --live
 
