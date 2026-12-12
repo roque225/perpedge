@@ -9,7 +9,7 @@
       "taker_fee_bps": 3.5,
       "max_leverage": 50,
       "kyc_required": false,
-      "affiliate_url": "https://app.hyperliquid.xyz/join/YOUR_REF_CODE",
+      "affiliate_url": "https://app.hyperliquid.xyz/trade",
       "cta_label": "Trade on Hyperliquid (4% Fee Discount)",
       "commission_note": "10%–20% recurring trading fee rebate",
       "badge": "1h Funding · No KYC"
@@ -22,7 +22,7 @@
       "taker_fee_bps": 5.5,
       "max_leverage": 100,
       "kyc_required": true,
-      "affiliate_url": "https://partner.bybit.com/b/YOUR_REF_CODE",
+      "affiliate_url": "https://www.bybit.com/invite?ref=M7EJKMJ",
       "cta_label": "Trade on Bybit (Up to $30K Bonus)",
       "commission_note": "30%–50% recurring trading fee commission",
       "badge": "Deep Altcoin Liquidity"
@@ -35,7 +35,7 @@
       "taker_fee_bps": 5.0,
       "max_leverage": 125,
       "kyc_required": true,
-      "affiliate_url": "https://accounts.binance.com/register?ref=YOUR_REF_CODE",
+      "affiliate_url": "https://accounts.binance.com/register?ref=QC64PQJV",
       "cta_label": "Open Binance Futures (10% Fee Rebate)",
       "commission_note": "20%–40% recurring commission",
       "badge": "#1 Global Volume"
@@ -48,7 +48,7 @@
       "taker_fee_bps": 5.0,
       "max_leverage": 100,
       "kyc_required": true,
-      "affiliate_url": "https://www.okx.com/join/YOUR_REF_CODE",
+      "affiliate_url": "https://www.okx.com/join/Y45BP3PL",
       "cta_label": "Trade on OKX (Low Taker Fees)",
       "commission_note": "30%–50% recurring commission",
       "badge": "Portfolio Margin"
