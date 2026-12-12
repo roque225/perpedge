@@ -16,7 +16,7 @@
   },
   "api_endpoint": "/api",
   "alert_thresholds": {
-    "free_channel_min_apr": 35.0,
+    "free_channel_min_apr": 25.0,
     "pro_channel_min_apr": 15.0,
     "extreme_single_funding_apr": 60.0
   },

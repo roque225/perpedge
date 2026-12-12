@@ -25,9 +25,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: data/state.db
-          key: perpedge-state-v1-${{ github.run_id }}
+          key: perpedge-state-v2-${{ github.run_id }}
           restore-keys: |
-            perpedge-state-v1-
+            perpedge-state-v2-
 
       - name: Run PerpEdge Autopilot (Live Fetch + pSEO Build + Alerts + X Auto-Post + Content)
         env:

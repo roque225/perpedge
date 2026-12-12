@@ -134,14 +134,16 @@ class TestEndToEndPipeline(unittest.TestCase):
         self.assertIn("<svg", svg_land)
         self.assertIn("Top Delta-Neutral Funding Rate Spreads", svg_land)
 
-        # Test SQLite alert deduplication using isolated temp DB
+        # Test SQLite alert deduplication & anti-flood cap using isolated temp DB
         with tempfile.TemporaryDirectory() as tmpdir:
             tmp_db = Path(tmpdir) / "test_state.db"
             first_run = dispatch_alerts(snap, dry_run=True, db_path=tmp_db)
-            self.assertGreater(first_run["alerts_triggered"], 0)
+            self.assertEqual(first_run["alerts_triggered"], 6)  # Top 3 pro + Top 3 free cap
             second_run = dispatch_alerts(snap, dry_run=True, db_path=tmp_db)
-            self.assertEqual(second_run["alerts_triggered"], 0)
-            self.assertGreater(second_run["dedup_skipped"], 0)
+            self.assertGreaterEqual(second_run["dedup_skipped"], 6)
+            first_keys = {(a["tier"], a["symbol"]) for a in first_run["alerts"]}
+            second_keys = {(a["tier"], a["symbol"]) for a in second_run["alerts"]}
+            self.assertTrue(first_keys.isdisjoint(second_keys))
 
         # Test daily social content factory
         content = generate_daily_content_pack(snap, send_newsletter=False)

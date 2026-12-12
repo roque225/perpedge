@@ -42,9 +42,13 @@ def build_site(snapshot: Dict[str, Any] = None, live: bool = False) -> Dict[str,
     if snapshot is None:
         snapshot = collect_market_snapshot(live=live, save=True)
 
-    # 1. Shared static assets & live JSON data feed
+    # 1. Shared static assets, crisp PE favicon & live JSON data feed
     _write(DIST_DIR / "assets" / "style.css", SITE_CSS)
     _write(DIST_DIR / "assets" / "app.js", SITE_JS)
+    _write(
+        DIST_DIR / "favicon.svg",
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#10b981"/><stop offset="100%" stop-color="#06b6d4"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#g)"/><text x="32" y="43" text-anchor="middle" fill="#041019" font-family="-apple-system,Inter,sans-serif" font-size="28" font-weight="900">PE</text></svg>',
+    )
     _write(DIST_DIR / "data" / "funding.json", json.dumps(snapshot, indent=2))
 
     # 2. Visual SVG cards for X/Twitter, Shorts, TikTok, Pinterest & OpenGraph

@@ -118,13 +118,16 @@ def dispatch_alerts(snapshot: Dict[str, Any], dry_run: bool = False, db_path: Pa
     conn = _init_db(db_path)
     sent_log: List[Dict[str, Any]] = []
     skipped = 0
+    errors: List[str] = []
+    max_per_channel = 3
+    sent_counts = {"pro": 0, "free": 0}
 
     for opp in snapshot.get("opportunities", []):
         spread = opp["spread_apr"]
         sym = opp["symbol"]
 
-        # Pro tier alerts (>= 15% APR default)
-        if spread >= thresholds["pro_channel_min_apr"]:
+        # Pro tier alerts (>= 15% APR default, capped to Top 3 per run to stay clean)
+        if spread >= thresholds["pro_channel_min_apr"] and sent_counts["pro"] < max_per_channel:
             if _should_send(conn, "pro", sym, spread):
                 msg = format_telegram_alert(opp, "pro", site_cfg)
                 delivered = False
@@ -135,22 +138,25 @@ def dispatch_alerts(snapshot: Dict[str, Any], dry_run: bool = False, db_path: Pa
                             {"chat_id": pro_chat, "text": msg, "parse_mode": "HTML", "disable_web_page_preview": True},
                         )
                         delivered = True
-                    except Exception:
+                    except Exception as exc:
+                        errors.append(f"pro:{sym}:{str(exc)[:100]}")
                         delivered = False
                 if not dry_run and discord_url:
                     try:
                         clean_text = msg.replace("<b>", "**").replace("</b>", "**").replace("&amp;", "&")
                         _post_json(discord_url, {"content": clean_text})
                         delivered = True
-                    except Exception:
-                        pass
-                _record_sent(conn, "pro", sym, spread)
-                sent_log.append({"tier": "pro", "symbol": sym, "spread_apr": spread, "delivered": delivered, "preview": msg})
+                    except Exception as exc:
+                        errors.append(f"discord:{sym}:{str(exc)[:100]}")
+                if dry_run or delivered:
+                    _record_sent(conn, "pro", sym, spread)
+                    sent_counts["pro"] += 1
+                    sent_log.append({"tier": "pro", "symbol": sym, "spread_apr": spread, "delivered": delivered, "preview": msg})
             else:
                 skipped += 1
 
-        # Free public teaser alerts (>= 35% APR default)
-        if spread >= thresholds["free_channel_min_apr"]:
+        # Free public teaser alerts (>= 25% APR default, capped to Top 3 per run)
+        if spread >= thresholds["free_channel_min_apr"] and sent_counts["free"] < max_per_channel:
             if _should_send(conn, "free", sym, spread):
                 msg = format_telegram_alert(opp, "free", site_cfg)
                 delivered = False
@@ -161,12 +167,17 @@ def dispatch_alerts(snapshot: Dict[str, Any], dry_run: bool = False, db_path: Pa
                             {"chat_id": free_chat, "text": msg, "parse_mode": "HTML", "disable_web_page_preview": True},
                         )
                         delivered = True
-                    except Exception:
+                    except Exception as exc:
+                        errors.append(f"free:{sym}:{str(exc)[:100]}")
                         delivered = False
-                _record_sent(conn, "free", sym, spread)
-                sent_log.append({"tier": "free", "symbol": sym, "spread_apr": spread, "delivered": delivered, "preview": msg})
+                if dry_run or delivered:
+                    _record_sent(conn, "free", sym, spread)
+                    sent_counts["free"] += 1
+                    sent_log.append({"tier": "free", "symbol": sym, "spread_apr": spread, "delivered": delivered, "preview": msg})
             else:
                 skipped += 1
 
     conn.close()
-    return {"alerts_triggered": len(sent_log), "dedup_skipped": skipped, "alerts": sent_log}
+    if errors:
+        print("      [Telegram/Discord delivery warnings]:", " | ".join(errors[:4]))
+    return {"alerts_triggered": len(sent_log), "dedup_skipped": skipped, "errors": errors, "alerts": sent_log}

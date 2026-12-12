@@ -681,6 +681,7 @@ def render_base_layout(
   <meta name="twitter:site" content="{esc(site_cfg['twitter_handle'])}" />
   <meta name="twitter:title" content="{esc(title)}" />
   <meta name="twitter:description" content="{esc(description)}" />
+  <link rel="icon" href="{prefix}favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="{prefix}assets/style.css" />
   {ld_tag}
 </head>
