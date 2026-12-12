@@ -1,0 +1,27 @@
+{
+  "brand_name": "PerpEdge",
+  "tagline": "Real-Time Perpetual Funding Arbitrage, Liquidation & Risk Intelligence",
+  "domain": "https://perpedge.io",
+  "contact_email": "hello@perpedge.io",
+  "twitter_handle": "@PerpEdgeHQ",
+  "telegram_channel": "https://t.me/PerpEdgeAlerts",
+  "pricing": {
+    "pro_monthly_usd": 19,
+    "pro_annual_usd": 149,
+    "digital_kit_usd": 39,
+    "polar_pro_monthly_url": "https://polar.sh/perpedge/pro-monthly",
+    "polar_pro_annual_url": "https://polar.sh/perpedge/pro-annual",
+    "polar_kit_url": "https://polar.sh/perpedge/risk-toolkit",
+    "usdc_checkout_url": "https://nowpayments.io/payment/?iid=REPLACE_WITH_YOUR_ID"
+  },
+  "api_endpoint": "/api",
+  "alert_thresholds": {
+    "free_channel_min_apr": 35.0,
+    "pro_channel_min_apr": 15.0,
+    "extreme_single_funding_apr": 60.0
+  },
+  "seo": {
+    "default_title": "PerpEdge — Live Crypto Perpetual Funding Rate Arbitrage & Risk Calculators",
+    "default_description": "Track live cross-exchange perpetual funding rate arbitrage across Hyperliquid, Binance, Bybit & OKX. Free liquidation, position size, and exchange fee calculators."
+  }
+}

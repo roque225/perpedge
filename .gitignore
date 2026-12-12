@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.env
+.DS_Store
+data/state.db
+data/market_snapshot.json
+output/
+dist/

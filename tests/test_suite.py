@@ -1,0 +1,165 @@
+"""Automated unit & integration test suite for PerpEdge."""
+
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+if str(BASE_DIR) not in sys.path:
+    sys.path.insert(0, str(BASE_DIR))
+
+from engine.calculators import (
+    funding_rate_to_apr,
+    funding_rate_to_8h_pct,
+    compute_arbitrage_metrics,
+    calculate_liquidation_price,
+    calculate_position_size,
+    compare_exchange_monthly_fees,
+)
+from engine.market_data import collect_market_snapshot
+from generator.build_site import build_site, DIST_DIR
+from bot.alert_engine import dispatch_alerts
+from bot.content_factory import generate_daily_content_pack
+
+
+class TestCalculators(unittest.TestCase):
+    def test_funding_normalization_1h_vs_8h(self):
+        # 0.0001 per 8h = 0.01% per 8h -> 10.95% APR
+        self.assertAlmostEqual(funding_rate_to_apr(0.0001, 8.0), 10.95, places=2)
+        self.assertAlmostEqual(funding_rate_to_8h_pct(0.0001, 8.0), 0.01, places=4)
+        # Hyperliquid 1h equivalent of 0.0001/8h is 0.0000125/1h -> same 10.95% APR
+        self.assertAlmostEqual(funding_rate_to_apr(0.0000125, 1.0), 10.95, places=2)
+        self.assertAlmostEqual(funding_rate_to_8h_pct(0.0000125, 1.0), 0.01, places=4)
+
+    def test_arbitrage_metrics(self):
+        res = compute_arbitrage_metrics(
+            long_apr=10.0,
+            short_apr=50.0,
+            long_fee_bps=3.5,
+            short_fee_bps=5.5,
+            notional_per_leg_usd=10000.0,
+            hold_days=30,
+        )
+        self.assertEqual(res["spread_apr"], 40.0)
+        # Round-trip fee = 2*3.5 + 2*5.5 = 18 bps = 0.18% -> $18 on $10k
+        self.assertAlmostEqual(res["round_trip_fee_pct"], 0.18, places=4)
+        self.assertAlmostEqual(res["total_fee_usd"], 18.0, places=2)
+        self.assertGreater(res["net_period_usd"], 300.0)
+        self.assertIsNotNone(res["breakeven_hours"])
+        self.assertLess(res["breakeven_hours"], 50.0)
+
+    def test_liquidation_price_long_and_short(self):
+        long_res = calculate_liquidation_price(
+            entry_price=100000.0,
+            leverage=10.0,
+            side="long",
+            mmr=0.005,
+            position_notional_usd=10000.0,
+            taker_fee_bps=5.0,
+        )
+        # 10x long should liquidate roughly ~9.5% below entry
+        self.assertGreater(long_res["liquidation_price"], 89000.0)
+        self.assertLess(long_res["liquidation_price"], 91500.0)
+
+        short_res = calculate_liquidation_price(
+            entry_price=100000.0,
+            leverage=10.0,
+            side="short",
+            mmr=0.005,
+            position_notional_usd=10000.0,
+            taker_fee_bps=5.0,
+        )
+        self.assertGreater(short_res["liquidation_price"], 108500.0)
+        self.assertLess(short_res["liquidation_price"], 111000.0)
+
+    def test_position_size_and_kelly(self):
+        res = calculate_position_size(
+            account_balance_usd=10000.0,
+            risk_pct=1.0,
+            entry_price=100.0,
+            stop_loss_price=95.0,
+            take_profit_price=115.0,
+            leverage=5.0,
+            win_rate_pct=50.0,
+        )
+        self.assertEqual(res["direction"], "LONG")
+        self.assertAlmostEqual(res["risk_usd"], 100.0)
+        self.assertAlmostEqual(res["position_qty"], 20.0)
+        self.assertAlmostEqual(res["notional_usd"], 2000.0)
+        self.assertAlmostEqual(res["rr_ratio"], 3.0)
+        self.assertGreater(res["half_kelly_pct"], 10.0)
+
+    def test_exchange_fee_ranking(self):
+        with open(BASE_DIR / "config" / "affiliates.json", "r", encoding="utf-8") as f:
+            ex = json.load(f)["exchanges"]
+        ranked = compare_exchange_monthly_fees(1_000_000.0, 0.5, ex)
+        self.assertEqual(ranked[0]["exchange_id"], "hyperliquid")
+        self.assertGreater(ranked[0]["annual_savings_vs_worst"], 0.0)
+
+
+class TestEndToEndPipeline(unittest.TestCase):
+    def test_snapshot_build_alerts_and_content(self):
+        snap = collect_market_snapshot(live=False, save=True)
+        self.assertEqual(snap["total_coins"], 25)
+        self.assertGreater(len(snap["opportunities"]), 20)
+        self.assertGreater(snap["top_spread_apr"], 30.0)
+
+        # Build pSEO static site
+        stats = build_site(snapshot=snap)
+        # 1 home + 1 pro + (25 * 3 coin pages) + 6 exchange comparisons = 83 pages
+        self.assertEqual(stats["pages_generated"], 83)
+        self.assertEqual(stats["cards_generated"], 2)
+
+        # Verify critical SEO & product artifacts exist and are valid
+        self.assertTrue((DIST_DIR / "index.html").exists())
+        self.assertTrue((DIST_DIR / "pro" / "index.html").exists())
+        self.assertTrue((DIST_DIR / "funding-rate" / "btc" / "index.html").exists())
+        self.assertTrue((DIST_DIR / "liquidation-calculator" / "sol" / "index.html").exists())
+        self.assertTrue((DIST_DIR / "position-size-calculator" / "eth" / "index.html").exists())
+        self.assertTrue((DIST_DIR / "compare" / "hyperliquid-vs-bybit" / "index.html").exists())
+        self.assertTrue((DIST_DIR / "sitemap.xml").exists())
+        self.assertTrue((DIST_DIR / "robots.txt").exists())
+        self.assertTrue((DIST_DIR / "llms.txt").exists())
+        self.assertTrue((DIST_DIR / "cards" / "daily_arb_landscape.svg").exists())
+        self.assertTrue((DIST_DIR / "cards" / "daily_arb_vertical.svg").exists())
+
+        sitemap = (DIST_DIR / "sitemap.xml").read_text(encoding="utf-8")
+        self.assertEqual(sitemap.count("<url>"), 83)
+
+        svg_land = (DIST_DIR / "cards" / "daily_arb_landscape.svg").read_text(encoding="utf-8")
+        self.assertIn("<svg", svg_land)
+        self.assertIn("Top Delta-Neutral Funding Rate Spreads", svg_land)
+
+        # Test SQLite alert deduplication using isolated temp DB
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_db = Path(tmpdir) / "test_state.db"
+            first_run = dispatch_alerts(snap, dry_run=True, db_path=tmp_db)
+            self.assertGreater(first_run["alerts_triggered"], 0)
+            second_run = dispatch_alerts(snap, dry_run=True, db_path=tmp_db)
+            self.assertEqual(second_run["alerts_triggered"], 0)
+            self.assertGreater(second_run["dedup_skipped"], 0)
+
+        # Test daily social content factory
+        content = generate_daily_content_pack(snap, send_newsletter=False)
+        self.assertEqual(len(content["files"]), 3)
+        for fp in content["files"]:
+            self.assertTrue(Path(fp).exists())
+            self.assertGreater(Path(fp).stat().st_size, 300)
+
+    def test_digital_kit_cli(self):
+        kit_path = BASE_DIR / "digital_kit" / "perp_risk_toolkit.py"
+        res = subprocess.run(
+            [sys.executable, str(kit_path), "monte-carlo", "--win-rate", "50", "--rr", "2.0", "--risk-pct", "1.0", "--trades", "100", "--runs", "200"],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        self.assertIn("PerpEdge Monte Carlo Risk Simulation", res.stdout)
+        self.assertIn("Half-Kelly", res.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

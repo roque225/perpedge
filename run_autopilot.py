@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""PerpEdge Master Autopilot Runner.
+
+Single command to run the entire automated digital income pipeline:
+1. Fetch live cross-exchange funding rates (Hyperliquid, Bybit, Binance, OKX)
+2. Build 80+ programmatic SEO pages, JSON feed, sitemap.xml, llms.txt & SVG visual cards
+3. Dispatch deduplicated Telegram & Discord arbitrage alerts
+4. Generate daily X thread, YouTube Shorts script, and HTML email newsletter
+
+Examples:
+    python3 run_autopilot.py --all --offline
+    python3 run_autopilot.py --all --live
+    python3 run_autopilot.py --serve --port 8080
+"""
+
+import argparse
+import functools
+import http.server
+import socketserver
+import sys
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent
+if str(BASE_DIR) not in sys.path:
+    sys.path.insert(0, str(BASE_DIR))
+
+from engine.market_data import collect_market_snapshot
+from generator.build_site import build_site, DIST_DIR
+from bot.alert_engine import dispatch_alerts
+from bot.content_factory import generate_daily_content_pack
+
+
+def serve_dist(port: int) -> None:
+    if not (DIST_DIR / "index.html").exists():
+        print("dist/ not found — running initial site build...")
+        snap = collect_market_snapshot(live=False, save=True)
+        build_site(snapshot=snap)
+
+    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(DIST_DIR))
+    socketserver.TCPServer.allow_reuse_address = True
+    with socketserver.TCPServer(("127.0.0.1", port), handler) as httpd:
+        print(f"\nPerpEdge live preview running at: http://127.0.0.1:{port}/")
+        print("Tip: Try Pro unlock demo key: PE-PRO-DEMO01")
+        print("Press Ctrl+C to stop.\n")
+        try:
+            httpd.serve_forever()
+        except KeyboardInterrupt:
+            print("\nServer stopped.")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="PerpEdge Automated Digital Income Engine")
+    parser.add_argument("--all", action="store_true", help="Run full pipeline (fetch, build, alerts, content)")
+    parser.add_argument("--live", action="store_true", help="Attempt live exchange API fetch (default falls back gracefully)")
+    parser.add_argument("--offline", action="store_true", help="Use local seed snapshot without network calls")
+    parser.add_argument("--dry-run-alerts", action="store_true", help="Do not send external Telegram/Discord requests")
+    parser.add_argument("--send-newsletter", action="store_true", help="Send HTML digest via Resend if configured")
+    parser.add_argument("--serve", action="store_true", help="Serve built dist/ folder locally for preview")
+    parser.add_argument("--port", type=int, default=8080, help="Local preview port (default: 8080)")
+    args = parser.parse_args()
+
+    if args.serve and not args.all:
+        serve_dist(args.port)
+        return
+
+    use_live = args.live and not args.offline
+    print(f"[1/4] Collecting perpetual funding market data (live={use_live})...")
+    snapshot = collect_market_snapshot(live=use_live, save=True)
+    print(
+        f"      Source: {snapshot['source']} | Coins: {snapshot['total_coins']} | "
+        f"Top Spread: +{snapshot['top_spread_apr']:.2f}% APR"
+    )
+
+    print("[2/4] Building programmatic SEO site + SVG social cards...")
+    build_stats = build_site(snapshot=snapshot)
+    print(
+        f"      Generated {build_stats['pages_generated']} HTML pages + "
+        f"{build_stats['cards_generated']} SVG cards in {build_stats['dist_dir']}"
+    )
+
+    print("[3/4] Running automated alert engine (SQLite deduplicated)...")
+    alert_stats = dispatch_alerts(snapshot=snapshot, dry_run=(args.dry_run_alerts or args.offline))
+    print(
+        f"      Triggered: {alert_stats['alerts_triggered']} alerts | "
+        f"Cooldown-skipped: {alert_stats['dedup_skipped']}"
+    )
+
+    print("[4/4] Generating daily social content & newsletter pack...")
+    content_stats = generate_daily_content_pack(snapshot=snapshot, send_newsletter=args.send_newsletter)
+    print(f"      Pack saved to: {content_stats['output_dir']}")
+    for fpath in content_stats["files"]:
+        print(f"      - {fpath}")
+
+    if args.serve:
+        serve_dist(args.port)
+
+
+if __name__ == "__main__":
+    main()

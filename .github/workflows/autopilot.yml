@@ -1,0 +1,59 @@
+name: PerpEdge 24/7 Autopilot (Live Data + pSEO Deploy + Alerts)
+
+on:
+  schedule:
+    # Runs automatically every 4 hours (6x/day) for $0/month on GitHub Actions
+    - cron: "0 */4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  deployments: write
+
+jobs:
+  autopilot:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Restore alert deduplication cache
+        uses: actions/cache@v4
+        with:
+          path: data/state.db
+          key: perpedge-state-v1-${{ github.run_id }}
+          restore-keys: |
+            perpedge-state-v1-
+
+      - name: Run PerpEdge Autopilot (Live Fetch + pSEO Build + Alerts + Content)
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_FREE_CHAT_ID: ${{ secrets.TELEGRAM_FREE_CHAT_ID }}
+          TELEGRAM_PRO_CHAT_ID: ${{ secrets.TELEGRAM_PRO_CHAT_ID }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          DIGEST_TEST_TO: ${{ secrets.DIGEST_TEST_TO }}
+        run: |
+          python3 run_autopilot.py --all --live
+
+      - name: Deploy dist/ to Cloudflare Pages
+        if: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=${{ secrets.CLOUDFLARE_PAGES_PROJECT || 'perpedge' }}
+
+      - name: Upload Daily Social Content Pack & SVG Cards as Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: daily-social-pack-${{ github.run_number }}
+          path: |
+            output/social/
+            dist/cards/
+          retention-days: 14

@@ -1,0 +1,80 @@
+{
+  "_instructions": "Replace the placeholder referral codes below with your own exchange & partner affiliate links. All CTAs across 85+ pSEO pages, comparison tables, and social bots update automatically on the next build.",
+  "exchanges": {
+    "hyperliquid": {
+      "name": "Hyperliquid",
+      "type": "On-Chain Perp DEX",
+      "funding_interval_hours": 1,
+      "maker_fee_bps": 1.0,
+      "taker_fee_bps": 3.5,
+      "max_leverage": 50,
+      "kyc_required": false,
+      "affiliate_url": "https://app.hyperliquid.xyz/join/YOUR_REF_CODE",
+      "cta_label": "Trade on Hyperliquid (4% Fee Discount)",
+      "commission_note": "10%–20% recurring trading fee rebate",
+      "badge": "1h Funding · No KYC"
+    },
+    "bybit": {
+      "name": "Bybit",
+      "type": "Centralized Exchange",
+      "funding_interval_hours": 8,
+      "maker_fee_bps": 2.0,
+      "taker_fee_bps": 5.5,
+      "max_leverage": 100,
+      "kyc_required": true,
+      "affiliate_url": "https://partner.bybit.com/b/YOUR_REF_CODE",
+      "cta_label": "Trade on Bybit (Up to $30K Bonus)",
+      "commission_note": "30%–50% recurring trading fee commission",
+      "badge": "Deep Altcoin Liquidity"
+    },
+    "binance": {
+      "name": "Binance Futures",
+      "type": "Centralized Exchange",
+      "funding_interval_hours": 8,
+      "maker_fee_bps": 2.0,
+      "taker_fee_bps": 5.0,
+      "max_leverage": 125,
+      "kyc_required": true,
+      "affiliate_url": "https://accounts.binance.com/register?ref=YOUR_REF_CODE",
+      "cta_label": "Open Binance Futures (10% Fee Rebate)",
+      "commission_note": "20%–40% recurring commission",
+      "badge": "#1 Global Volume"
+    },
+    "okx": {
+      "name": "OKX",
+      "type": "Centralized Exchange",
+      "funding_interval_hours": 8,
+      "maker_fee_bps": 2.0,
+      "taker_fee_bps": 5.0,
+      "max_leverage": 100,
+      "kyc_required": true,
+      "affiliate_url": "https://www.okx.com/join/YOUR_REF_CODE",
+      "cta_label": "Trade on OKX (Low Taker Fees)",
+      "commission_note": "30%–50% recurring commission",
+      "badge": "Portfolio Margin"
+    }
+  },
+  "partners": {
+    "ledger": {
+      "name": "Ledger Hardware Wallet",
+      "category": "Security",
+      "affiliate_url": "https://shop.ledger.com/?r=YOUR_REF_CODE",
+      "cta_label": "Secure Your Margin Profits with Ledger",
+      "payout_note": "10%+ per sale"
+    },
+    "koinly": {
+      "name": "Koinly Crypto Tax",
+      "category": "Tax & PnL",
+      "affiliate_url": "https://koinly.io/?via=YOUR_REF_CODE",
+      "cta_label": "Auto-Generate Futures & Perp Tax Reports",
+      "payout_note": "20%–40% recurring commission"
+    },
+    "tradingview": {
+      "name": "TradingView",
+      "category": "Charting",
+      "affiliate_url": "https://www.tradingview.com/?aff_id=YOUR_REF_CODE",
+      "cta_label": "Chart Perpetuals on TradingView ($15 Credit)",
+      "payout_note": "30% recurring subscription commission"
+    }
+  }
+}
