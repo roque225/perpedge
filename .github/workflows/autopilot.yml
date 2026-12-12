@@ -5,7 +5,7 @@ on:
     # Runs automatically every 4 hours (6x/day) for $0/month on GitHub Actions
     - cron: "0 */4 * * *"
   workflow_dispatch:
-
+ 
 permissions:
   contents: read
   deployments: write
@@ -42,9 +42,10 @@ jobs:
           python3 run_autopilot.py --all --live
 
       - name: Trigger Cloudflare Workers/Pages Rebuild via Deploy Hook
-        if: ${{ secrets.CLOUDFLARE_DEPLOY_HOOK != '' || secrets.AUTOPILOT != '' }}
+        if: ${{ secrets.CLOUDFLARE_DEPLOY_HOOK != }}
         env:
-          DEPLOY_HOOK_URL: ${{ secrets.CLOUDFLARE_DEPLOY_HOOK || secrets.AUTOPILOT }}
+          DEPLOY_HOOK_URL: ${{ secrets.CLOUDFLARE_DEPLOY_HOOK 
+        
         run: |
           curl -fsSL -X POST "$DEPLOY_HOOK_URL"
 
