@@ -74,17 +74,46 @@ def build_site(snapshot: Dict[str, Any] = None, live: bool = False) -> Dict[str,
         mark_px = m_entry.get("mark_price") or coin["default_price"]
 
         opp = opp_by_sym.get(sym)
-        if opp:
-            html_funding = render_coin_funding_page(
-                coin=coin,
-                opp=opp,
-                market_entry=m_entry,
-                site_cfg=site_cfg,
-                affiliates_cfg=affiliates_cfg,
-                coins_cfg=coins_cfg,
-            )
-            _write(DIST_DIR / "funding-rate" / slug / "index.html", html_funding)
-            urls.append((f"{domain}/funding-rate/{slug}/", "0.85"))
+        if not opp:
+            # Ensure every coin always builds its /funding-rate/{slug}/ page (zero 404s)
+            first_vid = next(iter(m_entry.get("venues", {})), "binance")
+            first_v = m_entry.get("venues", {}).get(first_vid, {"apr": 0.0, "rate_8h_pct": 0.0})
+            ex_name = affiliates_cfg["exchanges"].get(first_vid, {}).get("name", first_vid.title())
+            opp = {
+                "symbol": sym,
+                "slug": slug,
+                "name": coin["name"],
+                "sector": coin["sector"],
+                "volatility_profile": coin["volatility_profile"],
+                "mark_price": mark_px,
+                "long_venue": first_vid,
+                "long_venue_name": ex_name,
+                "long_apr": first_v["apr"],
+                "long_rate_8h_pct": first_v["rate_8h_pct"],
+                "short_venue": first_vid,
+                "short_venue_name": ex_name,
+                "short_apr": first_v["apr"],
+                "short_rate_8h_pct": first_v["rate_8h_pct"],
+                "spread_apr": 0.0,
+                "daily_yield_pct": 0.0,
+                "round_trip_fee_pct": 0.2,
+                "total_fee_usd": 20.0,
+                "breakeven_hours": None,
+                "breakeven_days": None,
+                "gross_period_usd": 0.0,
+                "net_period_usd": -20.0,
+                "effective_net_apr": -2.4,
+            }
+        html_funding = render_coin_funding_page(
+            coin=coin,
+            opp=opp,
+            market_entry=m_entry,
+            site_cfg=site_cfg,
+            affiliates_cfg=affiliates_cfg,
+            coins_cfg=coins_cfg,
+        )
+        _write(DIST_DIR / "funding-rate" / slug / "index.html", html_funding)
+        urls.append((f"{domain}/funding-rate/{slug}/", "0.85"))
 
         html_liq = render_coin_liquidation_page(
             coin=coin,
