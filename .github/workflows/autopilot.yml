@@ -5,10 +5,9 @@ on:
     # Runs automatically every 4 hours (6x/day) for $0/month on GitHub Actions
     - cron: "0 */4 * * *"
   workflow_dispatch:
- 
+
 permissions:
   contents: read
-  deployments: write
 
 jobs:
   autopilot:
@@ -41,21 +40,17 @@ jobs:
         run: |
           python3 run_autopilot.py --all --live
 
-      - name: Trigger Cloudflare Workers/Pages Rebuild via Deploy Hook
-        if: ${{ secrets.CLOUDFLARE_DEPLOY_HOOK != }}
+      - name: Trigger Cloudflare Rebuild via Deploy Hook
         env:
-          DEPLOY_HOOK_URL: ${{ secrets.CLOUDFLARE_DEPLOY_HOOK 
-        
+          DEPLOY_HOOK_URL: ${{ secrets.CLOUDFLARE_DEPLOY_HOOK || secrets.AUTOPILOT }}
         run: |
-          curl -fsSL -X POST "$DEPLOY_HOOK_URL"
-
-      - name: Deploy dist/ to Cloudflare Pages (optional Wrangler method)
-        if: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy dist --project-name=${{ secrets.CLOUDFLARE_PAGES_PROJECT || 'perpedge' }}
+          if [ -n "$DEPLOY_HOOK_URL" ]; then
+            echo "Triggering Cloudflare rebuild..."
+            curl -fsSL -X POST "$DEPLOY_HOOK_URL"
+            echo "Cloudflare rebuild triggered!"
+          else
+            echo "No CLOUDFLARE_DEPLOY_HOOK or AUTOPILOT secret configured; skipping webhook."
+          fi
 
       - name: Upload Daily Social Content Pack & SVG Cards as Artifact
         uses: actions/upload-artifact@v4
