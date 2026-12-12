@@ -117,6 +117,37 @@ def _post_json(url: str, payload: dict) -> int:
         raise RuntimeError(f"HTTP {exc.code}: {body}") from exc
 
 
+def _discover_vip_chat_id(bot_token: str, exclude_chat_id: str) -> str:
+    """Fallback: inspect recent Telegram bot updates (channel_post / my_chat_member) to find VIP channel ID."""
+    try:
+        req = urllib.request.Request(
+            f"https://api.telegram.org/bot{bot_token}/getUpdates?limit=30",
+            headers={"User-Agent": "PerpEdgeBot/1.0"},
+            method="GET",
+        )
+        with urllib.request.urlopen(req, timeout=8, context=ssl.create_default_context()) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        candidates = []
+        for upd in data.get("result", []):
+            for key in ("channel_post", "edited_channel_post", "my_chat_member"):
+                obj = upd.get(key)
+                if not isinstance(obj, dict):
+                    continue
+                chat = obj.get("chat", {})
+                cid = str(chat.get("id", ""))
+                title = str(chat.get("title", ""))
+                if cid.startswith("-100") and cid != exclude_chat_id:
+                    candidates.append((cid, title))
+        for cid, title in reversed(candidates):
+            if any(w in title.upper() for w in ("VIP", "PRO")):
+                return cid
+        if candidates:
+            return candidates[-1][0]
+    except Exception:
+        pass
+    return ""
+
+
 def dispatch_alerts(snapshot: Dict[str, Any], dry_run: bool = False, db_path: Path = STATE_DB) -> Dict[str, Any]:
     """Evaluate snapshot against alert thresholds and send (or preview) Telegram/Discord alerts."""
     with open(BASE_DIR / "config" / "site.json", "r", encoding="utf-8") as f:
@@ -152,8 +183,27 @@ def dispatch_alerts(snapshot: Dict[str, Any], dry_run: bool = False, db_path: Pa
                         )
                         delivered = True
                     except Exception as exc:
-                        errors.append(f"pro:{sym}:{str(exc)[:240]}")
-                        delivered = False
+                        err_str = str(exc)
+                        if "chat not found" in err_str.lower():
+                            discovered = _discover_vip_chat_id(bot_token, free_chat)
+                            if discovered and discovered != pro_chat:
+                                print(f"      [Auto-discovered VIP channel chat_id: {discovered} — update TELEGRAM_PRO_CHAT_ID secret!]")
+                                pro_chat = discovered
+                                try:
+                                    _post_json(
+                                        f"https://api.telegram.org/bot{bot_token}/sendMessage",
+                                        {"chat_id": pro_chat, "text": msg, "parse_mode": "HTML", "disable_web_page_preview": True},
+                                    )
+                                    delivered = True
+                                except Exception as exc2:
+                                    errors.append(f"pro:{sym}:{str(exc2)[:240]}")
+                                    delivered = False
+                            else:
+                                errors.append(f"pro:{sym}:{err_str[:240]}")
+                                delivered = False
+                        else:
+                            errors.append(f"pro:{sym}:{err_str[:240]}")
+                            delivered = False
                 if not dry_run and discord_url:
                     try:
                         clean_text = msg.replace("<b>", "**").replace("</b>", "**").replace("&amp;", "&")
