@@ -41,7 +41,12 @@ jobs:
         run: |
           python3 run_autopilot.py --all --live
 
-      - name: Deploy dist/ to Cloudflare Pages
+      - name: Trigger Cloudflare Workers/Pages Rebuild via Deploy Hook
+        if: ${{ secrets.CLOUDFLARE_DEPLOY_HOOK != '' }}
+        run: |
+          curl -fsSL -X POST "${{ secrets.CLOUDFLARE_DEPLOY_HOOK }}"
+
+      - name: Deploy dist/ to Cloudflare Pages (optional Wrangler method)
         if: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
         uses: cloudflare/wrangler-action@v3
         with:
