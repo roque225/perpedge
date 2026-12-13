@@ -24,6 +24,7 @@ from generator.build_site import build_site, DIST_DIR
 from bot.alert_engine import dispatch_alerts
 from bot.content_factory import generate_daily_content_pack
 from bot.x_autoposter import build_oauth1_header, compose_tweet, run_x_autoposter
+from bot.video_factory import build_video_scenes, generate_ambient_bed_wav
 
 
 class TestCalculators(unittest.TestCase):
@@ -145,12 +146,22 @@ class TestEndToEndPipeline(unittest.TestCase):
             second_keys = {(a["tier"], a["symbol"]) for a in second_run["alerts"]}
             self.assertTrue(first_keys.isdisjoint(second_keys))
 
-        # Test daily social content factory
+        # Test daily social content factory (x_thread, shorts_script, captions_and_launch, newsletter)
         content = generate_daily_content_pack(snap, send_newsletter=False)
-        self.assertEqual(len(content["files"]), 3)
+        self.assertEqual(len(content["files"]), 4)
         for fp in content["files"]:
             self.assertTrue(Path(fp).exists())
             self.assertGreater(Path(fp).stat().st_size, 300)
+
+        # Test video factory scene generation & copyright-free synth audio bed
+        with open(BASE_DIR / "config" / "site.json", "r", encoding="utf-8") as f:
+            site_cfg = json.load(f)
+        scenes = build_video_scenes(snap, site_cfg)
+        self.assertEqual(len(scenes), 4)
+        with tempfile.TemporaryDirectory() as tmpdir:
+            wav_p = generate_ambient_bed_wav(Path(tmpdir) / "bed.wav", 2.0)
+            self.assertTrue(wav_p.exists())
+            self.assertGreater(wav_p.stat().st_size, 40000)
 
     def test_digital_kit_cli(self):
         kit_path = BASE_DIR / "digital_kit" / "perp_risk_toolkit.py"

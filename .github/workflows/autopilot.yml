@@ -21,6 +21,10 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: Install Shorts video renderer dependencies (Pillow + edge-tts)
+        run: |
+          python3 -m pip install --quiet --upgrade pillow edge-tts
+
       - name: Restore alert deduplication cache
         uses: actions/cache@v4
         with:
@@ -29,7 +33,7 @@ jobs:
           restore-keys: |
             perpedge-state-v2-
 
-      - name: Run PerpEdge Autopilot (Live Fetch + pSEO Build + Alerts + X Auto-Post + Content)
+      - name: Run PerpEdge Autopilot (Live Fetch + pSEO Build + Alerts + X Auto-Post + MP4 Short)
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_FREE_CHAT_ID: ${{ secrets.TELEGRAM_FREE_CHAT_ID }}
@@ -42,7 +46,7 @@ jobs:
           X_ACCESS_TOKEN: ${{ secrets.X_ACCESS_TOKEN }}
           X_ACCESS_TOKEN_SECRET: ${{ secrets.X_ACCESS_TOKEN_SECRET }}
         run: |
-          python3 run_autopilot.py --all --live
+          python3 run_autopilot.py --all --live --render-video
 
       - name: Trigger Cloudflare Rebuild via Deploy Hook
         env:

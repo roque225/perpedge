@@ -120,8 +120,74 @@ def build_newsletter_html(snapshot: Dict[str, Any], site_cfg: Dict[str, Any]) ->
 """
 
 
+def build_captions_and_launch_pack(snapshot: Dict[str, Any], site_cfg: Dict[str, Any]) -> str:
+    """Generate ready-to-copy TikTok, IG Reels, YouTube Shorts captions + Reddit/ShowHN launch posts."""
+    opps = snapshot.get("opportunities", [])[:3]
+    top = opps[0]
+    domain = site_cfg["domain"].rstrip("/")
+    tg = site_cfg.get("telegram_channel", "https://t.me/PerpEdgeLive")
+    date_str = snapshot["generated_at_utc"][:10]
+    be = top.get("breakeven_hours") or 24.0
+
+    return f"""# Ready-to-Post Traffic Pack ({date_str}) — Upload `daily_short.mp4` + Copy/Paste Below
+
+## 1. TikTok Caption (Copy & Paste)
+${top['symbol']} perp funding spread just hit +{top['spread_apr']:.1f}% APR across {top['long_venue_name'].split()[0]} & {top['short_venue_name'].split()[0]} 😳
+Check the {be:.0f}h fee break-even before entering. Free live screener & Telegram alerts in bio!
+#crypto #cryptotrading #perpetualfutures #defi #hyperliquid #fundingrate #tradingtips #altcoins
+
+---
+
+## 2. Instagram Reels Caption (Copy & Paste)
+Most traders only look at price charts — quants watch cross-exchange funding spreads 📊
+
+Today's Top 3 Delta-Neutral Perp Spreads ({date_str}):
+1️⃣ ${opps[0]['symbol']}: +{opps[0]['spread_apr']:.1f}% APR ({opps[0]['long_venue_name'].split()[0]} / {opps[0]['short_venue_name'].split()[0]})
+2️⃣ ${opps[1]['symbol']}: +{opps[1]['spread_apr']:.1f}% APR
+3️⃣ ${opps[2]['symbol']}: +{opps[2]['spread_apr']:.1f}% APR
+
+⚠️ Always verify round-trip trading fees ({be:.0f}h break-even on ${top['symbol']}) and cap leverage at 2x–3x.
+
+Comment "PERP" or grab the free live screener + Telegram alerts via the link in bio! (Not financial advice)
+#cryptotrading #perps #defi #quanttrading #bitcoin #solana #cryptoarbitrage #fintech
+
+---
+
+## 3. YouTube Shorts (Title + Description + Pinned Comment)
+**Title (<= 70 chars):**
++{top['spread_apr']:.0f}% APR Crypto Funding Spread on ${top['symbol']} Right Now (Math Explained)
+
+**Description:**
+Live cross-exchange perpetual funding rate arbitrage spreads across Hyperliquid, Binance, Bybit & OKX ({date_str}).
+🔎 Free Live Screener & Calculators: {domain}/
+⚡ Free Live Telegram Alerts: {tg}
+Informational analytics only — not financial advice.
+#shorts #crypto #cryptotrading #defi #hyperliquid #trading
+
+**Pinned Comment (POST THIS IMMEDIATELY AFTER UPLOADING):**
+Free live screener (all 25 perp pairs + liquidation & fee break-even calculator): {domain}/
+Free Telegram funding alerts (>=25% APR): {tg}
+
+---
+
+## 4. Reddit Launch Post (r/algotrading, r/defi, r/SideProject — Copy & Paste)
+**Title:**
+I built a free live cross-exchange perpetual funding arbitrage & fee break-even screener (Hyperliquid 1h vs Binance/Bybit/OKX 8h normalized)
+
+**Body:**
+Hey everyone — I got tired of manually checking 4 exchange tabs and normalizing Hyperliquid's 1-hour funding intervals against CEX 8-hour intervals (plus calculating round-trip taker fee break-even hours before entering a delta-neutral pair).
+
+So I built **PerpEdge**, a lightweight free web screener + risk suite:
+- Live screener normalizing Hyperliquid (1h), Binance, Bybit & OKX funding rates to true annualized APR: {domain}/
+- Per-coin funding arbitrage simulator with maker/taker fee break-even math (e.g. today ${top['symbol']} is showing a +{top['spread_apr']:.1f}% APR spread, {be:.1f}h taker break-even): {domain}/funding-rate/{top['slug']}/
+- Isolated/Cross perpetual liquidation & Half-Kelly position sizing calculators: {domain}/liquidation-calculator/btc/
+
+Everything updates automatically from public exchange endpoints. Would love feedback on what additional venues (dYdX, Drift, Lighter?) or metrics (OI-weighted funding, 7d rolling average) you'd want added next!
+"""
+
+
 def generate_daily_content_pack(snapshot: Dict[str, Any], send_newsletter: bool = False) -> Dict[str, Any]:
-    """Generate daily X thread, Shorts script, and HTML newsletter into output/social/YYYY-MM-DD/."""
+    """Generate daily X thread, Shorts script, captions/launch pack, and HTML newsletter."""
     with open(BASE_DIR / "config" / "site.json", "r", encoding="utf-8") as f:
         site_cfg = json.load(f)
 
@@ -130,10 +196,12 @@ def generate_daily_content_pack(snapshot: Dict[str, Any], send_newsletter: bool 
 
     x_path = date_folder / "x_thread.txt"
     shorts_path = date_folder / "shorts_script.md"
+    captions_path = date_folder / "captions_and_launch.md"
     news_path = date_folder / "newsletter.html"
 
     x_path.write_text(build_x_thread(snapshot, site_cfg), encoding="utf-8")
     shorts_path.write_text(build_shorts_script(snapshot, site_cfg), encoding="utf-8")
+    captions_path.write_text(build_captions_and_launch_pack(snapshot, site_cfg), encoding="utf-8")
     news_html = build_newsletter_html(snapshot, site_cfg)
     news_path.write_text(news_html, encoding="utf-8")
 
@@ -164,6 +232,6 @@ def generate_daily_content_pack(snapshot: Dict[str, Any], send_newsletter: bool 
 
     return {
         "output_dir": str(date_folder),
-        "files": [str(x_path), str(shorts_path), str(news_path)],
+        "files": [str(x_path), str(shorts_path), str(captions_path), str(news_path)],
         "newsletter_sent": email_sent,
     }

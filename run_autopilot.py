@@ -16,6 +16,7 @@ Examples:
 import argparse
 import functools
 import http.server
+import json
 import socketserver
 import sys
 from pathlib import Path
@@ -29,6 +30,7 @@ from generator.build_site import build_site, DIST_DIR
 from bot.alert_engine import dispatch_alerts
 from bot.content_factory import generate_daily_content_pack
 from bot.x_autoposter import run_x_autoposter
+from bot.video_factory import render_vertical_mp4
 
 
 def serve_dist(port: int) -> None:
@@ -56,6 +58,7 @@ def main() -> None:
     parser.add_argument("--offline", action="store_true", help="Use local seed snapshot without network calls")
     parser.add_argument("--dry-run-alerts", action="store_true", help="Do not send external Telegram/Discord requests")
     parser.add_argument("--send-newsletter", action="store_true", help="Send HTML digest via Resend if configured")
+    parser.add_argument("--render-video", action="store_true", help="Render 1080x1920 vertical MP4 Short (requires ffmpeg + pillow)")
     parser.add_argument("--serve", action="store_true", help="Serve built dist/ folder locally for preview")
     parser.add_argument("--port", type=int, default=8080, help="Local preview port (default: 8080)")
     args = parser.parse_args()
@@ -95,6 +98,14 @@ def main() -> None:
     print("[5/5] Running X (Twitter) auto-poster (10h cooldown)...")
     x_stats = run_x_autoposter(snapshot=snapshot, dry_run=(args.dry_run_alerts or args.offline))
     print(f"      Status: {x_stats['status']} | Posted: {x_stats['posted']}" + (f" | Tweet ID: {x_stats['tweet_id']}" if x_stats.get("tweet_id") else ""))
+
+    if args.render_video:
+        print("[6/6] Rendering 1080x1920 vertical MP4 Short (TikTok / Reels / YouTube Shorts)...")
+        with open(BASE_DIR / "config" / "site.json", "r", encoding="utf-8") as f:
+            site_cfg = json.load(f)
+        mp4_path = Path(content_stats["output_dir"]) / "daily_short.mp4"
+        v_stats = render_vertical_mp4(snapshot, site_cfg, mp4_path)
+        print(f"      Video status: {v_stats['status']} | Rendered: {v_stats['rendered']}" + (f" | {v_stats.get('duration_sec')}s ({v_stats.get('size_kb')} KB) -> {v_stats.get('path')}" if v_stats.get("rendered") else ""))
 
     if args.serve:
         serve_dist(args.port)
