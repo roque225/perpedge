@@ -21,11 +21,11 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install Shorts video renderer dependencies (FFmpeg + Fonts + Pillow + edge-tts)
+      - name: Install Shorts video renderer dependencies (FFmpeg + Fonts + Pillow + edge-tts + gTTS)
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
-          python3 -m pip install --quiet --upgrade pillow edge-tts
+          python3 -m pip install --quiet --upgrade pillow edge-tts gTTS
 
       - name: Restore alert deduplication cache
         uses: actions/cache@v4
@@ -50,6 +50,11 @@ jobs:
         run: |
           python3 run_autopilot.py --all --live --render-video
           ls -lh output/social/*/daily_short.mp4
+          mkdir -p ready_to_post
+          cp output/social/*/daily_short.mp4 ready_to_post/daily_short.mp4
+          cp output/social/*/captions_and_launch.md ready_to_post/captions_and_launch.md
+          cp output/social/*/x_thread.txt ready_to_post/x_thread.txt
+          cp dist/cards/*.svg ready_to_post/
 
       - name: Trigger Cloudflare Rebuild via Deploy Hook
         env:
@@ -63,11 +68,9 @@ jobs:
             echo "No CLOUDFLARE_DEPLOY_HOOK or AUTOPILOT secret configured; skipping webhook."
           fi
 
-      - name: Upload Daily Social Content Pack & SVG Cards as Artifact
+      - name: Upload Daily Short Video & Captions Pack as Artifact
         uses: actions/upload-artifact@v4
         with:
           name: daily-social-pack-${{ github.run_number }}
-          path: |
-            output/social/
-            dist/cards/
+          path: ready_to_post/
           retention-days: 14

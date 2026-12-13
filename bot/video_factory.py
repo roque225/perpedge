@@ -79,7 +79,7 @@ def build_video_scenes(snapshot: Dict[str, Any], site_cfg: Dict[str, Any]) -> Li
             "big_metric": f"{be_hours:.1f} HOURS",
             "bullets": [
                 f"Round-trip taker fees: {top1['round_trip_fee_pct']:.2f}% across both legs",
-                f"Est. 30d net ($10k/leg): ${net_30d:+,.0f} if spread holds",
+                f"Est. 30d net ($10k/leg): {'+' if net_30d >= 0 else '-'}${abs(net_30d):,.0f} if spread holds",
                 "Risk rule: Never exceed 2x–3x leverage per leg",
             ],
             "subtitle": f"Check fee break-even ({be_hours:.0f}h) & keep leverage <= 3x",
@@ -151,29 +151,52 @@ async def _synthesize_edge_tts_async(text: str, out_mp3: Path, voice: str = VOIC
     await comm.save(str(out_mp3))
 
 
+def _synthesize_one_scene(text: str, mp3_path: Path) -> bool:
+    """Try edge-tts first (neural studio voice), then fall back cleanly to gTTS."""
+    try:
+        import edge_tts  # noqa: F401
+        asyncio.run(_synthesize_edge_tts_async(text, mp3_path))
+        if mp3_path.exists() and mp3_path.stat().st_size > 1000:
+            return True
+    except Exception as exc:
+        print(f"      [video_factory] edge-tts unavailable ({str(exc)[:80]}), trying gTTS...")
+
+    try:
+        from gtts import gTTS
+        tts = gTTS(text=text, lang="en", tld="com", slow=False)
+        raw_mp3 = mp3_path.with_suffix(".raw.mp3")
+        tts.save(str(raw_mp3))
+        # Speed up gTTS slightly (+12%) for crisp, punchy Shorts pacing
+        subprocess.run(
+            ["ffmpeg", "-y", "-loglevel", "error", "-i", str(raw_mp3), "-af", "atempo=1.12", str(mp3_path)],
+            capture_output=True,
+            check=True,
+        )
+        if mp3_path.exists() and mp3_path.stat().st_size > 1000:
+            return True
+    except Exception as exc:
+        print(f"      [video_factory] gTTS unavailable ({str(exc)[:80]})")
+    return False
+
+
 def _synthesize_scene_audio(scenes: List[Dict[str, Any]], tmp_dir: Path) -> Tuple[List[float], Optional[Path]]:
-    """Generate per-scene TTS voiceovers, measure exact durations, and concatenate into one audio track."""
+    """Generate per-scene English voiceovers (edge-tts -> gTTS -> ambient fallback)."""
     durations: List[float] = []
     audio_parts: List[Path] = []
     tts_ok = True
 
-    try:
-        import edge_tts  # noqa: F401
-    except ImportError:
-        tts_ok = False
-
-    if tts_ok:
-        for idx, sc in enumerate(scenes):
-            mp3_path = tmp_dir / f"scene_{idx}.mp3"
+    for idx, sc in enumerate(scenes):
+        mp3_path = tmp_dir / f"scene_{idx}.mp3"
+        if _synthesize_one_scene(sc["narration"], mp3_path):
             try:
-                asyncio.run(_synthesize_edge_tts_async(sc["narration"], mp3_path))
                 dur = _probe_duration(mp3_path)
-                # Add subtle 0.35s breath between scenes
                 padded = tmp_dir / f"scene_{idx}_pad.wav"
                 subprocess.run(
                     [
                         "ffmpeg",
                         "-y",
+                        "-loglevel",
+                        "error",
                         "-i",
                         str(mp3_path),
                         "-af",
@@ -190,12 +213,14 @@ def _synthesize_scene_audio(scenes: List[Dict[str, Any]], tmp_dir: Path) -> Tupl
                 audio_parts.append(padded)
                 durations.append(dur + 0.35)
             except Exception as exc:
-                print(f"      [video_factory] edge-tts fallback triggered on scene {idx}: {exc}")
+                print(f"      [video_factory] audio pad failed on scene {idx}: {exc}")
                 tts_ok = False
                 break
+        else:
+            tts_ok = False
+            break
 
     if not tts_ok or len(audio_parts) != len(scenes):
-        # Fallback timed durations + synth bed only
         durations = [5.0, 9.5, 7.5, 6.0]
         bed = generate_ambient_bed_wav(tmp_dir / "bed_only.wav", sum(durations))
         return durations, bed
@@ -321,7 +346,7 @@ def render_vertical_mp4(snapshot: Dict[str, Any], site_cfg: Dict[str, Any], out_
         f_sub = fnt(reg_path, 40)
         f_card_sym = fnt(bold_path, 48)
         f_card_apr = fnt(mono_path, 52)
-        f_pill = fnt(mono_path, 28)
+        f_pill = fnt(mono_path, 24)
         f_bullet = fnt(reg_path, 36)
         f_caption = fnt(bold_path, 38)
         f_brand = fnt(bold_path, 34)
@@ -463,13 +488,13 @@ def render_vertical_mp4(snapshot: Dict[str, Any], site_cfg: Dict[str, Any], out_
                         aw = d.textbbox((0, 0), apr_txt, font=f_card_apr)[2]
                         d.text((VIDEO_W - 106 - aw + x_shift, cy + 24), apr_txt, fill=(52, 211, 153), font=f_card_apr)
 
-                        # Long / Short pills
+                        # Long / Short pills (full clean text, zero clipping)
                         long_lbl = f"LONG {opp['long_venue_name'].split()[0]} ({opp['long_apr']:+.0f}%)"
                         short_lbl = f"SHORT {opp['short_venue_name'].split()[0]} ({opp['short_apr']:+.0f}%)"
-                        d.rounded_rectangle((106 + x_shift, cy + 112, 515 + x_shift, cy + 174), radius=14, fill=(6, 78, 59), outline=(16, 185, 129), width=2)
-                        d.text((126 + x_shift, cy + 127), long_lbl[:22], fill=(167, 243, 208), font=f_pill)
-                        d.rounded_rectangle((545 + x_shift, cy + 112, VIDEO_W - 106 + x_shift, cy + 174), radius=14, fill=(76, 5, 25), outline=(244, 63, 94), width=2)
-                        d.text((565 + x_shift, cy + 127), short_lbl[:22], fill=(254, 205, 211), font=f_pill)
+                        d.rounded_rectangle((102 + x_shift, cy + 112, 524 + x_shift, cy + 174), radius=14, fill=(6, 78, 59), outline=(16, 185, 129), width=2)
+                        d.text((120 + x_shift, cy + 129), long_lbl, fill=(167, 243, 208), font=f_pill)
+                        d.rounded_rectangle((542 + x_shift, cy + 112, VIDEO_W - 102 + x_shift, cy + 174), radius=14, fill=(76, 5, 25), outline=(244, 63, 94), width=2)
+                        d.text((560 + x_shift, cy + 129), short_lbl, fill=(254, 205, 211), font=f_pill)
 
                         # Animated strength bar
                         bar_max = VIDEO_W - 212
