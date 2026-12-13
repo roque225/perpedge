@@ -21,8 +21,10 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install Shorts video renderer dependencies (Pillow + edge-tts)
+      - name: Install Shorts video renderer dependencies (FFmpeg + Fonts + Pillow + edge-tts)
         run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
           python3 -m pip install --quiet --upgrade pillow edge-tts
 
       - name: Restore alert deduplication cache
@@ -47,6 +49,7 @@ jobs:
           X_ACCESS_TOKEN_SECRET: ${{ secrets.X_ACCESS_TOKEN_SECRET }}
         run: |
           python3 run_autopilot.py --all --live --render-video
+          ls -lh output/social/*/daily_short.mp4
 
       - name: Trigger Cloudflare Rebuild via Deploy Hook
         env:

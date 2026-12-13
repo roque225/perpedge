@@ -200,12 +200,12 @@ def _synthesize_scene_audio(scenes: List[Dict[str, Any]], tmp_dir: Path) -> Tupl
         bed = generate_ambient_bed_wav(tmp_dir / "bed_only.wav", sum(durations))
         return durations, bed
 
-    # Concatenate voice parts and mix softly with procedural ambient synth bed
+    # Concatenate voice parts cleanly (re-encode PCM WAV to guarantee valid single header)
     concat_list = tmp_dir / "concat.txt"
     concat_list.write_text("\n".join(f"file '{p}'" for p in audio_parts), encoding="utf-8")
     voice_wav = tmp_dir / "voice_full.wav"
     subprocess.run(
-        ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(concat_list), "-c", "copy", str(voice_wav)],
+        ["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(concat_list), "-ar", "24000", "-ac", "1", str(voice_wav)],
         capture_output=True,
         check=True,
     )
@@ -217,6 +217,8 @@ def _synthesize_scene_audio(scenes: List[Dict[str, Any]], tmp_dir: Path) -> Tupl
         [
             "ffmpeg",
             "-y",
+            "-loglevel",
+            "error",
             "-i",
             str(voice_wav),
             "-i",
@@ -339,10 +341,13 @@ def render_vertical_mp4(snapshot: Dict[str, Any], site_cfg: Dict[str, Any], out_
         for gy in range(0, VIDEO_H, 120):
             bg_draw.line([(0, gy), (VIDEO_W, gy)], fill=(14, 22, 38), width=1)
 
-        # Start ffmpeg receiving raw RGB24 frames over stdin
+        # Start ffmpeg receiving raw RGB24 frames over stdin (stderr to file prevents any pipe deadlock)
+        stderr_log = tmp_dir / "ffmpeg_err.log"
         ffmpeg_cmd = [
             "ffmpeg",
             "-y",
+            "-loglevel",
+            "error",
             "-f",
             "rawvideo",
             "-vcodec",
@@ -376,7 +381,8 @@ def render_vertical_mp4(snapshot: Dict[str, Any], site_cfg: Dict[str, Any], out_
             "-shortest",
             str(out_mp4),
         ]
-        proc = subprocess.Popen(ffmpeg_cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        err_fh = open(stderr_log, "wb")
+        proc = subprocess.Popen(ffmpeg_cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=err_fh)
 
         global_frame = 0
         total_frames = int(round(total_dur * FPS))
@@ -536,8 +542,9 @@ def render_vertical_mp4(snapshot: Dict[str, Any], site_cfg: Dict[str, Any], out_
                 global_frame += 1
 
         proc.stdin.close()
-        stderr_out = proc.stderr.read().decode("utf-8", errors="ignore")
         ret = proc.wait()
+        err_fh.close()
+        stderr_out = stderr_log.read_text(encoding="utf-8", errors="ignore")
         if ret != 0 or not out_mp4.exists():
             return {"rendered": False, "status": f"ffmpeg_error_{ret}: {stderr_out[-240:]}", "path": None}
 
