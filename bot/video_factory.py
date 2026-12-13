@@ -1,13 +1,11 @@
-"""Automated 1080x1920 Vertical MP4 Video Factory for TikTok, Instagram Reels & YouTube Shorts.
+"""Automated 1080x1920 Viral-Paced (18-21s) Vertical MP4 Video Factory.
 
-Renders broadcast-grade dark quant-terminal vertical videos directly from live perpetual
-funding arbitrage data:
-- Neural English studio voiceover via edge-tts (100% free, no API keys)
-- Procedural copyright-free ambient synth pulse audio bed (pure Python stdlib)
-- 4 dynamically timed, animated 1080x1920 scenes rendered via Pillow and piped to FFmpeg
-- Safe UI margins respecting TikTok, Instagram Reels, and YouTube Shorts overlays
-
-Runs automatically on GitHub Actions (ubuntu-latest with preinstalled ffmpeg + pillow + edge-tts).
+Optimized for TikTok, Instagram Reels & YouTube Shorts retention algorithms:
+- Punchy 18-21 second runtime (higher completion & replay rate)
+- 3 rotating daily viral hooks (FOMO / Negative Funding / Quant Edge)
+- Dynamic kinetic subtitles changing every ~1.2-1.6 seconds (3-4 words per chunk)
+- English voiceover cascade: edge-tts -> gTTS (+16% viral pacing) -> copyright-free ambient bed
+- Animated dark quant-terminal 1080x1920 graphics with zero text clipping & safe UI margins
 """
 
 import asyncio
@@ -16,9 +14,9 @@ import math
 import shutil
 import struct
 import subprocess
-import sys
 import tempfile
 import wave
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, Any, List, Tuple, Optional
 
@@ -27,75 +25,115 @@ from engine.market_data import BASE_DIR
 VIDEO_W = 1080
 VIDEO_H = 1920
 FPS = 20
-VOICE_NAME = "en-US-AndrewNeural"  # Crisp, confident American male narrator
+VOICE_NAME = "en-US-AndrewNeural"
 
 
-def build_video_scenes(snapshot: Dict[str, Any], site_cfg: Dict[str, Any]) -> List[Dict[str, Any]]:
-    """Build 4 high-retention, data-backed narration & visual scenes from live funding spreads."""
+def _chunk_caption(text: str, words_per_chunk: int = 4) -> List[str]:
+    """Split narration into snappy 3-4 word kinetic subtitle beats."""
+    words = text.replace("—", "").split()
+    chunks = []
+    for i in range(0, len(words), words_per_chunk):
+        chunks.append(" ".join(words[i : i + words_per_chunk]))
+    return chunks or [text]
+
+
+def build_video_scenes(snapshot: Dict[str, Any], site_cfg: Dict[str, Any], hook_variant: Optional[int] = None) -> List[Dict[str, Any]]:
+    """Build 4 high-retention scenes (~18-21s total) with rotating viral hooks & kinetic captions."""
     opps = snapshot.get("opportunities", [])
     if len(opps) < 3:
         raise ValueError("Need at least 3 opportunities to build vertical video")
 
     top1, top2, top3 = opps[0], opps[1], opps[2]
+    neg_best = sorted(opps, key=lambda o: o["long_apr"])[0]
     be_hours = top1.get("breakeven_hours") or 24.0
     net_30d = top1.get("net_period_usd") or 0.0
     tg_handle = site_cfg.get("telegram_channel", "https://t.me/PerpEdgeLive").replace("https://", "")
 
+    if hook_variant is None:
+        try:
+            day_num = datetime.strptime(snapshot["generated_at_utc"][:10], "%Y-%m-%d").timetuple().tm_yday
+        except Exception:
+            day_num = datetime.now(timezone.utc).timetuple().tm_yday
+        hook_variant = day_num % 3
+
+    if hook_variant == 1 and neg_best["long_apr"] < 0:
+        hook_narration = (
+            f"Exchanges are literally paying traders {abs(neg_best['long_apr']):.0f} percent "
+            f"to go long {neg_best['symbol']} today."
+        )
+        hook_eyebrow = "NEGATIVE FUNDING ALERT"
+        hook_metric = f"{neg_best['long_apr']:+.1f}% APR"
+        hook_headline = f"Get Paid to Long ${neg_best['symbol']}"
+        hook_sub = f"Long {neg_best['long_venue_name']} vs Short {neg_best['short_venue_name']}"
+    elif hook_variant == 2:
+        hook_narration = (
+            f"Stop only watching charts. Quants are tracking a {top1['spread_apr']:.0f} percent "
+            f"spread on {top1['symbol']} right now."
+        )
+        hook_eyebrow = "QUANT FUNDING EDGE"
+        hook_metric = f"+{top1['spread_apr']:.1f}% APR"
+        hook_headline = f"${top1['symbol']} Live Carry Spread"
+        hook_sub = f"Long {top1['long_venue_name']} vs Short {top1['short_venue_name']}"
+    else:
+        hook_narration = (
+            f"90 percent of perp traders are missing this {top1['spread_apr']:.0f} percent "
+            f"funding spread on {top1['symbol']} right now."
+        )
+        hook_eyebrow = "LIVE PERP RADAR"
+        hook_metric = f"+{top1['spread_apr']:.1f}% APR"
+        hook_headline = f"${top1['symbol']} Funding Dislocation"
+        hook_sub = f"Long {top1['long_venue_name']} vs Short {top1['short_venue_name']}"
+
+    lb_narration = (
+        f"Top 3 live spreads: Number 1 {top1['symbol']} at plus {top1['spread_apr']:.0f} percent. "
+        f"Number 2 {top2['symbol']} at {top2['spread_apr']:.0f} percent. "
+        f"Number 3 {top3['symbol']} at {top3['spread_apr']:.0f} percent."
+    )
+    catch_narration = (
+        f"The catch? Round trip fees on {top1['symbol']} take {be_hours:.0f} hours to break even. "
+        f"Never exceed 2 to 3x leverage."
+    )
+    cta_narration = "Free live screener and Telegram alerts in bio. Follow for daily alpha."
+
     return [
         {
             "id": "hook",
-            "narration": (
-                f"Right now, perp traders are leaving over {top1['spread_apr']:.0f} percent "
-                f"annualized funding on the table on {top1['symbol']}. "
-                f"Here are today's top 3 market neutral crypto spreads."
-            ),
-            "eyebrow": "LIVE PERP FUNDING RADAR",
-            "big_metric": f"+{top1['spread_apr']:.1f}% APR",
-            "headline": f"${top1['symbol']} Cross-Exchange Spread",
-            "subtext": f"Long {top1['long_venue_name']} vs Short {top1['short_venue_name']}",
-            "subtitle": f"{top1['symbol']} funding spread just hit +{top1['spread_apr']:.1f}% APR",
+            "narration": hook_narration,
+            "captions": _chunk_caption(hook_narration, 4),
+            "eyebrow": hook_eyebrow,
+            "big_metric": hook_metric,
+            "headline": hook_headline,
+            "subtext": hook_sub,
         },
         {
             "id": "leaderboard",
-            "narration": (
-                f"Number one: {top1['symbol']} at plus {top1['spread_apr']:.1f} percent, "
-                f"long {top1['long_venue_name']} and short {top1['short_venue_name']}. "
-                f"Number two: {top2['symbol']} at plus {top2['spread_apr']:.1f} percent. "
-                f"And number three: {top3['symbol']} at plus {top3['spread_apr']:.1f} percent annualized."
-            ),
-            "eyebrow": f"TOP 3 LIVE SPREADS · {snapshot['generated_at_utc'][:10]}",
+            "narration": lb_narration,
+            "captions": _chunk_caption(lb_narration, 4),
+            "eyebrow": f"PAUSE TO SAVE · {snapshot['generated_at_utc'][:10]}",
             "rows": [top1, top2, top3],
-            "subtitle": f"#1 {top1['symbol']} +{top1['spread_apr']:.1f}%  |  #2 {top2['symbol']} +{top2['spread_apr']:.1f}%  |  #3 {top3['symbol']} +{top3['spread_apr']:.1f}%",
         },
         {
             "id": "catch",
-            "narration": (
-                f"Wait — here is the catch most people ignore. "
-                f"On {top1['symbol']}, round trip trading fees take {be_hours:.0f} hours of funding "
-                f"just to break even, and rates can flip fast. Always cap leverage at 2 to 3x max."
-            ),
-            "eyebrow": "THE CATCH NOBODY TELLS YOU",
+            "narration": catch_narration,
+            "captions": _chunk_caption(catch_narration, 4),
+            "eyebrow": "THE CATCH MOST IGNORE",
             "metric_label": "FEE BREAK-EVEN TIME",
             "big_metric": f"{be_hours:.1f} HOURS",
             "bullets": [
                 f"Round-trip taker fees: {top1['round_trip_fee_pct']:.2f}% across both legs",
                 f"Est. 30d net ($10k/leg): {'+' if net_30d >= 0 else '-'}${abs(net_30d):,.0f} if spread holds",
-                "Risk rule: Never exceed 2x–3x leverage per leg",
+                "Risk rule: Cap leverage at 2x–3x max per leg",
             ],
-            "subtitle": f"Check fee break-even ({be_hours:.0f}h) & keep leverage <= 3x",
         },
         {
             "id": "cta",
-            "narration": (
-                "Want these spreads tracked live across Hyperliquid, Binance, Bybit, and OKX? "
-                "Grab the free screener and Telegram alert channel in our bio. Not financial advice."
-            ),
+            "narration": cta_narration,
+            "captions": _chunk_caption(cta_narration, 4),
             "eyebrow": "100% FREE LIVE TRACKER",
-            "headline": "Track All 25 Perp Pairs Live",
+            "headline": "Track All 25 Perps Live",
             "cta_primary": "LINK IN BIO → PERPEDGE",
             "cta_secondary": f"Free Alerts: {tg_handle}",
-            "disclaimer": "Informational analytics only · Not financial advice",
-            "subtitle": f"Free Live Screener in Bio · Telegram: {tg_handle}",
+            "disclaimer": "Informational data only · Not financial advice",
         },
     ]
 
@@ -103,7 +141,6 @@ def build_video_scenes(snapshot: Dict[str, Any], site_cfg: Dict[str, Any]) -> Li
 def generate_ambient_bed_wav(out_path: Path, duration_sec: float, sample_rate: int = 24000) -> Path:
     """Synthesize a clean, subtle, 100% copyright-free dark fintech ambient pulse WAV."""
     n_samples = int(max(1.0, duration_sec) * sample_rate)
-    # Soft dark minor chord drone (A1 55Hz + E2 82.4Hz + C3 130.8Hz) with subtle 120 BPM pulse
     with wave.open(str(out_path), "w") as wf:
         wf.setnchannels(1)
         wf.setsampwidth(2)
@@ -111,9 +148,8 @@ def generate_ambient_bed_wav(out_path: Path, duration_sec: float, sample_rate: i
         frames = bytearray()
         for i in range(n_samples):
             t = i / sample_rate
-            # Smooth fade in/out
-            env = min(1.0, t / 0.8) * min(1.0, max(0.0, (duration_sec - t) / 1.0))
-            beat = 0.65 + 0.35 * math.sin(2.0 * math.pi * 2.0 * t)  # 120 BPM gentle pulse
+            env = min(1.0, t / 0.5) * min(1.0, max(0.0, (duration_sec - t) / 0.6))
+            beat = 0.60 + 0.40 * math.sin(2.0 * math.pi * 2.15 * t)  # ~129 BPM energetic pulse
             s = (
                 0.50 * math.sin(2.0 * math.pi * 55.0 * t)
                 + 0.30 * math.sin(2.0 * math.pi * 82.41 * t)
@@ -141,18 +177,18 @@ def _probe_duration(media_path: Path) -> float:
         text=True,
         check=True,
     )
-    return max(2.5, float(res.stdout.strip()))
+    return max(2.0, float(res.stdout.strip()))
 
 
 async def _synthesize_edge_tts_async(text: str, out_mp3: Path, voice: str = VOICE_NAME) -> None:
     import edge_tts
 
-    comm = edge_tts.Communicate(text=text, voice=voice, rate="+8%")
+    comm = edge_tts.Communicate(text=text, voice=voice, rate="+14%")
     await comm.save(str(out_mp3))
 
 
 def _synthesize_one_scene(text: str, mp3_path: Path) -> bool:
-    """Try edge-tts first (neural studio voice), then fall back cleanly to gTTS."""
+    """Try edge-tts first (neural studio voice), then fall back cleanly to gTTS (+16% snappy pace)."""
     try:
         import edge_tts  # noqa: F401
         asyncio.run(_synthesize_edge_tts_async(text, mp3_path))
@@ -166,9 +202,8 @@ def _synthesize_one_scene(text: str, mp3_path: Path) -> bool:
         tts = gTTS(text=text, lang="en", tld="com", slow=False)
         raw_mp3 = mp3_path.with_suffix(".raw.mp3")
         tts.save(str(raw_mp3))
-        # Speed up gTTS slightly (+12%) for crisp, punchy Shorts pacing
         subprocess.run(
-            ["ffmpeg", "-y", "-loglevel", "error", "-i", str(raw_mp3), "-af", "atempo=1.12", str(mp3_path)],
+            ["ffmpeg", "-y", "-loglevel", "error", "-i", str(raw_mp3), "-af", "atempo=1.16", str(mp3_path)],
             capture_output=True,
             check=True,
         )
@@ -200,7 +235,7 @@ def _synthesize_scene_audio(scenes: List[Dict[str, Any]], tmp_dir: Path) -> Tupl
                         "-i",
                         str(mp3_path),
                         "-af",
-                        "apad=pad_dur=0.35",
+                        "apad=pad_dur=0.22",
                         "-ar",
                         "24000",
                         "-ac",
@@ -211,7 +246,7 @@ def _synthesize_scene_audio(scenes: List[Dict[str, Any]], tmp_dir: Path) -> Tupl
                     check=True,
                 )
                 audio_parts.append(padded)
-                durations.append(dur + 0.35)
+                durations.append(dur + 0.22)
             except Exception as exc:
                 print(f"      [video_factory] audio pad failed on scene {idx}: {exc}")
                 tts_ok = False
@@ -221,11 +256,10 @@ def _synthesize_scene_audio(scenes: List[Dict[str, Any]], tmp_dir: Path) -> Tupl
             break
 
     if not tts_ok or len(audio_parts) != len(scenes):
-        durations = [5.0, 9.5, 7.5, 6.0]
+        durations = [3.6, 6.8, 5.2, 3.6]  # 19.2s viral fallback pacing
         bed = generate_ambient_bed_wav(tmp_dir / "bed_only.wav", sum(durations))
         return durations, bed
 
-    # Concatenate voice parts cleanly (re-encode PCM WAV to guarantee valid single header)
     concat_list = tmp_dir / "concat.txt"
     concat_list.write_text("\n".join(f"file '{p}'" for p in audio_parts), encoding="utf-8")
     voice_wav = tmp_dir / "voice_full.wav"
@@ -249,7 +283,7 @@ def _synthesize_scene_audio(scenes: List[Dict[str, Any]], tmp_dir: Path) -> Tupl
             "-i",
             str(bed_wav),
             "-filter_complex",
-            "[0:a]volume=1.15[v];[1:a]volume=0.35[b];[v][b]amix=inputs=2:duration=first:dropout_transition=1:normalize=0[a]",
+            "[0:a]volume=1.18[v];[1:a]volume=0.32[b];[v][b]amix=inputs=2:duration=first:dropout_transition=1:normalize=0[a]",
             "-map",
             "[a]",
             "-c:a",
@@ -315,7 +349,7 @@ def _wrap_text(draw, text: str, font, max_w: int) -> List[str]:
 
 
 def render_vertical_mp4(snapshot: Dict[str, Any], site_cfg: Dict[str, Any], out_mp4: Path) -> Dict[str, Any]:
-    """Render complete 1080x1920 vertical MP4 Short with neural voiceover and animated graphics."""
+    """Render complete 1080x1920 viral-paced vertical MP4 Short with dynamic kinetic captions."""
     if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
         return {"rendered": False, "status": "ffmpeg_not_installed", "path": None}
 
@@ -332,7 +366,6 @@ def render_vertical_mp4(snapshot: Dict[str, Any], site_cfg: Dict[str, Any], out_
         durations, audio_path = _synthesize_scene_audio(scenes, tmp_dir)
         total_dur = sum(durations)
 
-        # Load sharp fonts
         bold_path = _find_font(bold=True)
         reg_path = _find_font(bold=False) or bold_path
         mono_path = _find_font(mono=True) or bold_path
@@ -341,17 +374,16 @@ def render_vertical_mp4(snapshot: Dict[str, Any], site_cfg: Dict[str, Any], out_
             return ImageFont.truetype(path, size) if path else ImageFont.load_default()
 
         f_eyebrow = fnt(mono_path, 30)
-        f_huge = fnt(mono_path, 118)
+        f_huge = fnt(mono_path, 122)
         f_title = fnt(bold_path, 66)
         f_sub = fnt(reg_path, 40)
         f_card_sym = fnt(bold_path, 48)
         f_card_apr = fnt(mono_path, 52)
         f_pill = fnt(mono_path, 24)
         f_bullet = fnt(reg_path, 36)
-        f_caption = fnt(bold_path, 38)
+        f_caption = fnt(bold_path, 52)
         f_brand = fnt(bold_path, 34)
 
-        # Pre-render static obsidian dark quant terminal background with subtle emerald/cyan glows
         bg_base = Image.new("RGB", (VIDEO_W, VIDEO_H), (6, 10, 19))
         bg_draw = ImageDraw.Draw(bg_base)
         for r in range(380, 0, -10):
@@ -360,13 +392,11 @@ def render_vertical_mp4(snapshot: Dict[str, Any], site_cfg: Dict[str, Any], out_
         for r in range(340, 0, -10):
             alpha = int(14 * (1.0 - r / 340.0))
             bg_draw.ellipse((200 - r, 1580 - r, 200 + r, 1580 + r), fill=(6, 10 + alpha, 19 + alpha * 2))
-        # Subtle grid lines
         for gx in range(0, VIDEO_W, 120):
             bg_draw.line([(gx, 0), (gx, VIDEO_H)], fill=(14, 22, 38), width=1)
         for gy in range(0, VIDEO_H, 120):
             bg_draw.line([(0, gy), (VIDEO_W, gy)], fill=(14, 22, 38), width=1)
 
-        # Start ffmpeg receiving raw RGB24 frames over stdin (stderr to file prevents any pipe deadlock)
         stderr_log = tmp_dir / "ffmpeg_err.log"
         ffmpeg_cmd = [
             "ffmpeg",
@@ -413,17 +443,19 @@ def render_vertical_mp4(snapshot: Dict[str, Any], site_cfg: Dict[str, Any], out_
         total_frames = int(round(total_dur * FPS))
         brand = site_cfg["brand_name"].upper()
 
-        for sc_idx, (sc, dur) in enumerate(zip(scenes, durations)):
+        for sc, dur in zip(scenes, durations):
             n_frames = max(1, int(round(dur * FPS)))
+            cap_chunks = sc["captions"]
             for f_idx in range(n_frames):
-                p = f_idx / max(1, n_frames - 1)  # 0.0 -> 1.0 progress inside scene
+                p = f_idx / max(1, n_frames - 1)
                 t_sec = f_idx / FPS
-                anim = _ease_out(min(1.0, t_sec / 0.65))
+                anim = _ease_out(min(1.0, t_sec / 0.42))
+                pulse = 0.5 + 0.5 * math.sin(global_frame * 0.35)
 
                 img = bg_base.copy()
                 d = ImageDraw.Draw(img)
 
-                # Top progress bar & brand header (safe below top notch y=130)
+                # Progress bar & header
                 prog_w = int((global_frame / max(1, total_frames)) * (VIDEO_W - 140))
                 d.rounded_rectangle((70, 125, VIDEO_W - 70, 137), radius=6, fill=(30, 41, 59))
                 if prog_w > 8:
@@ -432,35 +464,38 @@ def render_vertical_mp4(snapshot: Dict[str, Any], site_cfg: Dict[str, Any], out_
                 d.rounded_rectangle((70, 168, 132, 230), radius=14, fill=(16, 185, 129))
                 d.text((84, 181), "PE", fill=(4, 16, 25), font=f_brand)
                 d.text((150, 180), brand, fill=(241, 245, 249), font=f_brand)
-                d.rounded_rectangle((VIDEO_W - 260, 174, VIDEO_W - 70, 224), radius=24, fill=(6, 78, 59), outline=(16, 185, 129), width=2)
-                d.text((VIDEO_W - 230, 184), "LIVE DATA", fill=(167, 243, 208), font=f_pill)
+
+                # Pulsing LIVE indicator
+                d.rounded_rectangle((VIDEO_W - 255, 174, VIDEO_W - 70, 224), radius=24, fill=(6, 78, 59), outline=(16, 185, 129), width=2)
+                dot_g = int(160 + 95 * pulse)
+                d.ellipse((VIDEO_W - 234, 191, VIDEO_W - 218, 207), fill=(16, dot_g, 129))
+                d.text((VIDEO_W - 208, 185), "LIVE", fill=(167, 243, 208), font=f_pill)
 
                 # Eyebrow pill
                 ey = sc["eyebrow"]
                 ew = d.textbbox((0, 0), ey, font=f_eyebrow)[2]
                 ex0 = (VIDEO_W - ew - 56) // 2
-                d.rounded_rectangle((ex0, 310, ex0 + ew + 56, 374), radius=32, fill=(13, 25, 45), outline=(6, 182, 212), width=2)
-                d.text((ex0 + 28, 326), ey, fill=(34, 211, 238), font=f_eyebrow)
+                d.rounded_rectangle((ex0, 295, ex0 + ew + 56, 359), radius=32, fill=(13, 25, 45), outline=(6, 182, 212), width=2)
+                d.text((ex0 + 28, 311), ey, fill=(34, 211, 238), font=f_eyebrow)
 
-                # Scene-specific kinetic body (center safe zone y=420..1380)
                 sid = sc["id"]
                 if sid == "hook":
                     y_off = int((1.0 - anim) * 45)
-                    # Big glowing APR card
-                    d.rounded_rectangle((72, 460 + y_off, VIDEO_W - 72, 920 + y_off), radius=34, fill=(12, 21, 38), outline=(16, 185, 129), width=4)
+                    glow_w = 4 if pulse > 0.5 else 6
+                    d.rounded_rectangle((72, 435 + y_off, VIDEO_W - 72, 915 + y_off), radius=34, fill=(12, 21, 38), outline=(16, 185, 129), width=glow_w)
                     m_txt = sc["big_metric"]
                     mw = d.textbbox((0, 0), m_txt, font=f_huge)[2]
-                    d.text(((VIDEO_W - mw) // 2, 535 + y_off), m_txt, fill=(52, 211, 153), font=f_huge)
+                    d.text(((VIDEO_W - mw) // 2, 515 + y_off), m_txt, fill=(52, 211, 153), font=f_huge)
 
-                    h_lines = _wrap_text(d, sc["headline"], f_title, VIDEO_W - 200)
-                    hy = 700 + y_off
+                    h_lines = _wrap_text(d, sc["headline"], f_title, VIDEO_W - 190)
+                    hy = 685 + y_off
                     for hl in h_lines:
                         hw = d.textbbox((0, 0), hl, font=f_title)[2]
                         d.text(((VIDEO_W - hw) // 2, hy), hl, fill=(248, 250, 252), font=f_title)
                         hy += 76
 
                     sub_lines = _wrap_text(d, sc["subtext"], f_sub, VIDEO_W - 180)
-                    sy = 1000
+                    sy = 980
                     for sl in sub_lines:
                         sw = d.textbbox((0, 0), sl, font=f_sub)[2]
                         d.text(((VIDEO_W - sw) // 2, sy), sl, fill=(148, 163, 184), font=f_sub)
@@ -469,26 +504,24 @@ def render_vertical_mp4(snapshot: Dict[str, Any], site_cfg: Dict[str, Any], out_
                 elif sid == "leaderboard":
                     rows = sc["rows"]
                     max_apr = max([r["spread_apr"] for r in rows] + [1.0])
-                    cy = 440
+                    cy = 425
                     for r_idx, opp in enumerate(rows):
-                        # Staggered reveal per row
-                        row_t = max(0.0, t_sec - (r_idx * 0.45))
-                        r_anim = _ease_out(min(1.0, row_t / 0.55))
+                        row_t = max(0.0, t_sec - (r_idx * 0.28))
+                        r_anim = _ease_out(min(1.0, row_t / 0.38))
                         if r_anim <= 0.01:
                             cy += 305
                             continue
-                        x_shift = int((1.0 - r_anim) * 120)
+                        x_shift = int((1.0 - r_anim) * 140)
                         is_active = (r_idx == min(2, int(p * 3.1)))
                         border_col = (16, 185, 129) if is_active else (30, 41, 59)
-                        b_width = 4 if is_active else 2
+                        b_width = 5 if is_active else 2
 
                         d.rounded_rectangle((70 + x_shift, cy, VIDEO_W - 70 + x_shift, cy + 275), radius=28, fill=(13, 21, 38), outline=border_col, width=b_width)
-                        d.text((106 + x_shift, cy + 28), f"#{r_idx + 1}  {opp['symbol']}-PERP", fill=(248, 250, 252), font=f_card_sym)
+                        d.text((102 + x_shift, cy + 28), f"#{r_idx + 1}  {opp['symbol']}-PERP", fill=(248, 250, 252), font=f_card_sym)
                         apr_txt = f"+{opp['spread_apr']:.1f}%"
                         aw = d.textbbox((0, 0), apr_txt, font=f_card_apr)[2]
-                        d.text((VIDEO_W - 106 - aw + x_shift, cy + 24), apr_txt, fill=(52, 211, 153), font=f_card_apr)
+                        d.text((VIDEO_W - 102 - aw + x_shift, cy + 24), apr_txt, fill=(52, 211, 153), font=f_card_apr)
 
-                        # Long / Short pills (full clean text, zero clipping)
                         long_lbl = f"LONG {opp['long_venue_name'].split()[0]} ({opp['long_apr']:+.0f}%)"
                         short_lbl = f"SHORT {opp['short_venue_name'].split()[0]} ({opp['short_apr']:+.0f}%)"
                         d.rounded_rectangle((102 + x_shift, cy + 112, 524 + x_shift, cy + 174), radius=14, fill=(6, 78, 59), outline=(16, 185, 129), width=2)
@@ -496,26 +529,25 @@ def render_vertical_mp4(snapshot: Dict[str, Any], site_cfg: Dict[str, Any], out_
                         d.rounded_rectangle((542 + x_shift, cy + 112, VIDEO_W - 102 + x_shift, cy + 174), radius=14, fill=(76, 5, 25), outline=(244, 63, 94), width=2)
                         d.text((560 + x_shift, cy + 129), short_lbl, fill=(254, 205, 211), font=f_pill)
 
-                        # Animated strength bar
-                        bar_max = VIDEO_W - 212
+                        bar_max = VIDEO_W - 204
                         bar_fill = int(max(30, (opp["spread_apr"] / max_apr) * bar_max * r_anim))
-                        d.rounded_rectangle((106 + x_shift, cy + 206, 106 + bar_max + x_shift, cy + 232), radius=13, fill=(30, 41, 59))
-                        d.rounded_rectangle((106 + x_shift, cy + 206, 106 + bar_fill + x_shift, cy + 232), radius=13, fill=(16, 185, 129))
+                        d.rounded_rectangle((102 + x_shift, cy + 206, 102 + bar_max + x_shift, cy + 232), radius=13, fill=(30, 41, 59))
+                        d.rounded_rectangle((102 + x_shift, cy + 206, 102 + bar_fill + x_shift, cy + 232), radius=13, fill=(16, 185, 129))
                         cy += 305
 
                 elif sid == "catch":
                     y_off = int((1.0 - anim) * 40)
-                    d.rounded_rectangle((72, 450 + y_off, VIDEO_W - 72, 760 + y_off), radius=30, fill=(32, 18, 12), outline=(245, 158, 11), width=4)
+                    d.rounded_rectangle((72, 435 + y_off, VIDEO_W - 72, 745 + y_off), radius=30, fill=(32, 18, 12), outline=(245, 158, 11), width=5)
                     lbl = sc["metric_label"]
                     lw = d.textbbox((0, 0), lbl, font=f_eyebrow)[2]
-                    d.text(((VIDEO_W - lw) // 2, 495 + y_off), lbl, fill=(251, 191, 36), font=f_eyebrow)
+                    d.text(((VIDEO_W - lw) // 2, 480 + y_off), lbl, fill=(251, 191, 36), font=f_eyebrow)
                     bm = sc["big_metric"]
                     bmw = d.textbbox((0, 0), bm, font=f_huge)[2]
-                    d.text(((VIDEO_W - bmw) // 2, 560 + y_off), bm, fill=(254, 243, 199), font=f_huge)
+                    d.text(((VIDEO_W - bmw) // 2, 545 + y_off), bm, fill=(254, 243, 199), font=f_huge)
 
-                    by = 825
+                    by = 805
                     for b_idx, btxt in enumerate(sc["bullets"]):
-                        b_anim = _ease_out(min(1.0, max(0.0, t_sec - b_idx * 0.4) / 0.5))
+                        b_anim = _ease_out(min(1.0, max(0.0, t_sec - b_idx * 0.25) / 0.35))
                         if b_anim <= 0.01:
                             by += 155
                             continue
@@ -530,38 +562,41 @@ def render_vertical_mp4(snapshot: Dict[str, Any], site_cfg: Dict[str, Any], out_
                 else:  # cta
                     y_off = int((1.0 - anim) * 35)
                     h_lines = _wrap_text(d, sc["headline"], f_title, VIDEO_W - 180)
-                    hy = 480 + y_off
+                    hy = 465 + y_off
                     for hl in h_lines:
                         hw = d.textbbox((0, 0), hl, font=f_title)[2]
                         d.text(((VIDEO_W - hw) // 2, hy), hl, fill=(248, 250, 252), font=f_title)
                         hy += 82
 
-                    # High-contrast emerald CTA button box
-                    d.rounded_rectangle((84, 720 + y_off, VIDEO_W - 84, 920 + y_off), radius=34, fill=(16, 185, 129))
+                    btn_pad = int(6 * pulse)
+                    d.rounded_rectangle((84 - btn_pad, 705 + y_off - btn_pad, VIDEO_W - 84 + btn_pad, 905 + y_off + btn_pad), radius=34, fill=(16, 185, 129))
                     c1 = sc["cta_primary"]
                     c1w = d.textbbox((0, 0), c1, font=f_card_sym)[2]
-                    d.text(((VIDEO_W - c1w) // 2, 790 + y_off), c1, fill=(4, 16, 25), font=f_card_sym)
+                    d.text(((VIDEO_W - c1w) // 2, 775 + y_off), c1, fill=(4, 16, 25), font=f_card_sym)
 
-                    # Secondary Telegram CTA box
-                    d.rounded_rectangle((84, 970 + y_off, VIDEO_W - 84, 1130 + y_off), radius=28, fill=(13, 25, 45), outline=(6, 182, 212), width=3)
+                    d.rounded_rectangle((84, 955 + y_off, VIDEO_W - 84, 1115 + y_off), radius=28, fill=(13, 25, 45), outline=(6, 182, 212), width=3)
                     c2 = sc["cta_secondary"]
                     c2w = d.textbbox((0, 0), c2, font=f_sub)[2]
-                    d.text(((VIDEO_W - c2w) // 2, 1028 + y_off), c2, fill=(103, 232, 249), font=f_sub)
+                    d.text(((VIDEO_W - c2w) // 2, 1013 + y_off), c2, fill=(103, 232, 249), font=f_sub)
 
                     disc = sc["disclaimer"]
                     dw = d.textbbox((0, 0), disc, font=f_pill)[2]
-                    d.text(((VIDEO_W - dw) // 2, 1210), disc, fill=(100, 116, 139), font=f_pill)
+                    d.text(((VIDEO_W - dw) // 2, 1190), disc, fill=(100, 116, 139), font=f_pill)
 
-                # Bottom kinetic subtitle bar (safe above TikTok/Reels bottom overlay at y=1440..1580)
-                cap_lines = _wrap_text(d, sc["subtitle"], f_caption, VIDEO_W - 190)
-                cap_h = 46 + len(cap_lines) * 50
-                cap_y = 1455
-                d.rounded_rectangle((70, cap_y, VIDEO_W - 70, cap_y + cap_h), radius=22, fill=(10, 16, 30), outline=(30, 41, 59), width=2)
-                cy_txt = cap_y + 24
+                # Dynamic Viral Kinetic Subtitles (changes every ~1.2-1.6s, bold high-contrast pop)
+                c_idx = min(len(cap_chunks) - 1, int(p * len(cap_chunks)))
+                chunk_txt = cap_chunks[c_idx].upper()
+                cap_lines = _wrap_text(d, chunk_txt, f_caption, VIDEO_W - 180)
+                cap_h = 44 + len(cap_lines) * 64
+                cap_y = 1410
+                d.rounded_rectangle((68, cap_y, VIDEO_W - 68, cap_y + cap_h), radius=24, fill=(6, 12, 24), outline=(16, 185, 129), width=3)
+                cy_txt = cap_y + 22
                 for cl in cap_lines[:2]:
                     clw = d.textbbox((0, 0), cl, font=f_caption)[2]
-                    d.text(((VIDEO_W - clw) // 2, cy_txt), cl, fill=(248, 250, 252), font=f_caption)
-                    cy_txt += 50
+                    # Alternate crisp white & emerald highlight for eye-catching viral rhythm
+                    txt_col = (52, 211, 153) if (c_idx % 2 == 1) else (255, 255, 255)
+                    d.text(((VIDEO_W - clw) // 2, cy_txt), cl, fill=txt_col, font=f_caption)
+                    cy_txt += 64
 
                 proc.stdin.write(img.tobytes())
                 global_frame += 1
