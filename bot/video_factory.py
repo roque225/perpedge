@@ -24,7 +24,7 @@ from engine.market_data import BASE_DIR
 
 VIDEO_W = 1080
 VIDEO_H = 1920
-FPS = 20
+FPS = 24  # Strictly within Instagram Reels (23-60 FPS), YouTube Shorts & TikTok specs
 VOICE_NAME = "en-US-AndrewNeural"
 
 
@@ -288,8 +288,10 @@ def _synthesize_scene_audio(scenes: List[Dict[str, Any]], tmp_dir: Path) -> Tupl
             "[a]",
             "-c:a",
             "aac",
+            "-ar",
+            "44100",
             "-b:a",
-            "192k",
+            "128k",
             str(mixed_aac),
         ],
         capture_output=True,
@@ -431,8 +433,10 @@ def render_vertical_mp4(snapshot: Dict[str, Any], site_cfg: Dict[str, Any], out_
             "+faststart",
             "-c:a",
             "aac",
+            "-ar",
+            "44100",
             "-b:a",
-            "192k",
+            "128k",
             "-shortest",
             str(out_mp4),
         ]
