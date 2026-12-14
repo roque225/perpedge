@@ -5,6 +5,12 @@ on:
     # Runs automatically every 4 hours (6x/day) for $0/month on GitHub Actions
     - cron: "0 */4 * * *"
   workflow_dispatch:
+    inputs:
+      force_video:
+        description: "Force send daily Short video now (bypass 20h cooldown)"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -49,8 +55,13 @@ jobs:
           X_ACCESS_TOKEN_SECRET: ${{ secrets.X_ACCESS_TOKEN_SECRET }}
           MAKE_VIDEO_WEBHOOK_URL: ${{ secrets.MAKE_VIDEO_WEBHOOK_URL }}
           TELEGRAM_VIDEO_CHAT_ID: ${{ secrets.TELEGRAM_VIDEO_CHAT_ID }}
+          FORCE_VIDEO: ${{ inputs.force_video || false }}
         run: |
-          python3 run_autopilot.py --all --live --render-video
+          EXTRA_ARGS=""
+          if [ "$FORCE_VIDEO" = "true" ]; then
+            EXTRA_ARGS="--force-video"
+          fi
+          python3 run_autopilot.py --all --live --render-video $EXTRA_ARGS
           ls -lh output/social/*/daily_short.mp4
           mkdir -p ready_to_post
           cp output/social/*/daily_short.mp4 ready_to_post/daily_short.mp4

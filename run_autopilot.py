@@ -60,6 +60,7 @@ def main() -> None:
     parser.add_argument("--dry-run-alerts", action="store_true", help="Do not send external Telegram/Discord requests")
     parser.add_argument("--send-newsletter", action="store_true", help="Send HTML digest via Resend if configured")
     parser.add_argument("--render-video", action="store_true", help="Render 1080x1920 vertical MP4 Short (requires ffmpeg + pillow)")
+    parser.add_argument("--force-video", action="store_true", help="Bypass 20h cooldown when distributing video (manual test)")
     parser.add_argument("--serve", action="store_true", help="Serve built dist/ folder locally for preview")
     parser.add_argument("--port", type=int, default=8080, help="Local preview port (default: 8080)")
     args = parser.parse_args()
@@ -113,6 +114,7 @@ def main() -> None:
                 snapshot=snapshot,
                 video_path=mp4_path,
                 dry_run=(args.dry_run_alerts or args.offline),
+                min_hours=(0 if args.force_video else 20),
             )
             print(f"      Make.com: {dist_stats['make_status']} | Telegram Video: {dist_stats['telegram_status']}")
 
