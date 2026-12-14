@@ -51,10 +51,11 @@ def build_video_scenes(snapshot: Dict[str, Any], site_cfg: Dict[str, Any], hook_
 
     if hook_variant is None:
         try:
-            day_num = datetime.strptime(snapshot["generated_at_utc"][:10], "%Y-%m-%d").timetuple().tm_yday
+            dt = datetime.strptime(snapshot["generated_at_utc"][:19], "%Y-%m-%dT%H:%M:%S")
         except Exception:
-            day_num = datetime.now(timezone.utc).timetuple().tm_yday
-        hook_variant = day_num % 3
+            dt = datetime.now(timezone.utc)
+        # Rotate through 3 distinct viral hooks across the 3 daily 8-hour publishing slots
+        hook_variant = (dt.timetuple().tm_yday * 3 + (dt.hour // 8)) % 3
 
     if hook_variant == 1 and neg_best["long_apr"] < 0:
         hook_narration = (

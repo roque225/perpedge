@@ -230,10 +230,10 @@ class TestEndToEndPipeline(unittest.TestCase):
             tmp_mp4 = Path(tmpdir) / "daily_short.mp4"
             tmp_mp4.write_bytes(b"FAKE_MP4_BYTES")
             tmp_db = Path(tmpdir) / "vid_state.db"
-            d1 = distribute_daily_video(snap, tmp_mp4, dry_run=True, min_hours=20, db_path=tmp_db)
+            d1 = distribute_daily_video(snap, tmp_mp4, dry_run=True, min_hours=7, db_path=tmp_db)
             self.assertEqual(d1["make_status"], "dry_run")
             self.assertEqual(d1["telegram_status"], "dry_run")
-            d2 = distribute_daily_video(snap, tmp_mp4, dry_run=True, min_hours=20, db_path=tmp_db)
+            d2 = distribute_daily_video(snap, tmp_mp4, dry_run=True, min_hours=7, db_path=tmp_db)
             self.assertEqual(d2["make_status"], "cooldown_skipped")
             self.assertEqual(d2["telegram_status"], "cooldown_skipped")
 

@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       force_video:
-        description: "Force send daily Short video now (bypass 20h cooldown)"
+        description: "Force send Short video now (bypass 7h / 3x-day cooldown)"
         required: false
         type: boolean
         default: false

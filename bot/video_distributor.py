@@ -64,15 +64,27 @@ def build_multipart_form(
 
 
 def build_video_metadata(snapshot: Dict[str, Any], site_cfg: Dict[str, Any]) -> Dict[str, str]:
-    """Construct platform-ready YouTube Shorts, Instagram Reels, and TikTok metadata."""
+    """Construct platform-ready YouTube Shorts, Instagram Reels, and TikTok metadata (3 rotating daily angles)."""
     opps = snapshot.get("opportunities", [])
     top = opps[0]
+    neg_best = sorted(opps, key=lambda o: o["long_apr"])[0]
     domain = site_cfg["domain"].rstrip("/")
     tg = site_cfg.get("telegram_channel", "https://t.me/PerpEdgeLive")
     date_str = snapshot["generated_at_utc"][:10]
     be = top.get("breakeven_hours") or 24.0
 
-    title = f"+{top['spread_apr']:.0f}% APR Crypto Funding Spread on ${top['symbol']} Right Now #shorts"
+    try:
+        dt = datetime.strptime(snapshot["generated_at_utc"][:19], "%Y-%m-%dT%H:%M:%S")
+    except Exception:
+        dt = datetime.now(timezone.utc)
+    slot = (dt.timetuple().tm_yday * 3 + (dt.hour // 8)) % 3
+
+    if slot == 1 and neg_best["long_apr"] < 0:
+        title = f"Exchanges Are Paying {abs(neg_best['long_apr']):.0f}% APR to Long ${neg_best['symbol']} Right Now #shorts"
+    elif slot == 2:
+        title = f"How Quants Spot +{top['spread_apr']:.0f}% APR Perp Spreads on ${top['symbol']} #shorts"
+    else:
+        title = f"+{top['spread_apr']:.0f}% APR Crypto Funding Spread on ${top['symbol']} Right Now #shorts"
     if len(title) > 95:
         title = title[:92] + "..."
 
@@ -139,7 +151,7 @@ def _init_video_db(db_path: Path = STATE_DB) -> sqlite3.Connection:
     return conn
 
 
-def _can_send_channel(conn: sqlite3.Connection, channel: str, min_hours: int = 20) -> bool:
+def _can_send_channel(conn: sqlite3.Connection, channel: str, min_hours: int = 7) -> bool:
     cur = conn.execute(
         "SELECT sent_at_utc FROM sent_videos WHERE channel = ? ORDER BY id DESC LIMIT 1",
         (channel,),
@@ -184,10 +196,10 @@ def distribute_daily_video(
     snapshot: Dict[str, Any],
     video_path: Path,
     dry_run: bool = False,
-    min_hours: int = 20,
+    min_hours: int = 7,
     db_path: Path = STATE_DB,
 ) -> Dict[str, Any]:
-    """Push rendered daily_short.mp4 to Make.com Webhook and/or owner's Telegram (max 1x/20h)."""
+    """Push rendered daily_short.mp4 to Make.com Webhook and/or owner's Telegram (3x/day · 7h cooldown)."""
     if not video_path.exists():
         return {"make_status": "no_video", "telegram_status": "no_video"}
 

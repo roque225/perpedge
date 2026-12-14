@@ -109,12 +109,12 @@ def main() -> None:
         v_stats = render_vertical_mp4(snapshot, site_cfg, mp4_path)
         print(f"      Video status: {v_stats['status']} | Rendered: {v_stats['rendered']}" + (f" | {v_stats.get('duration_sec')}s ({v_stats.get('size_kb')} KB) -> {v_stats.get('path')}" if v_stats.get("rendered") else ""))
         if v_stats.get("rendered"):
-            print("[7/7] Distributing daily Short (Make.com Webhook + Direct Telegram delivery, 20h cooldown)...")
+            print("[7/7] Distributing Short video (Make.com Webhook + Telegram, 3x/day · 7h cooldown)...")
             dist_stats = distribute_daily_video(
                 snapshot=snapshot,
                 video_path=mp4_path,
                 dry_run=(args.dry_run_alerts or args.offline),
-                min_hours=(0 if args.force_video else 20),
+                min_hours=(0 if args.force_video else 7),
             )
             print(f"      Make.com: {dist_stats['make_status']} | Telegram Video: {dist_stats['telegram_status']}")
 
