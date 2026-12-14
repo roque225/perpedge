@@ -192,14 +192,36 @@ def _post_multipart(url: str, body: bytes, content_type_header: str, timeout: in
         raise RuntimeError(f"HTTP {exc.code}: {err_body}") from exc
 
 
+def _post_json(url: str, payload: Dict[str, Any], timeout: int = 30) -> int:
+    body = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=body,
+        headers={
+            "Content-Type": "application/json",
+            "Content-Length": str(len(body)),
+            "User-Agent": "PerpEdgeVideoDistributor/1.0",
+        },
+        method="POST",
+    )
+    ctx = ssl.create_default_context()
+    try:
+        with urllib.request.urlopen(req, timeout=timeout, context=ctx) as resp:
+            return resp.status
+    except urllib.error.HTTPError as exc:
+        err_body = exc.read().decode("utf-8", errors="ignore")[:220]
+        raise RuntimeError(f"HTTP {exc.code}: {err_body}") from exc
+
+
 def distribute_daily_video(
     snapshot: Dict[str, Any],
     video_path: Path,
+    video_url: str = "",
     dry_run: bool = False,
     min_hours: int = 7,
     db_path: Path = STATE_DB,
 ) -> Dict[str, Any]:
-    """Push rendered daily_short.mp4 to Make.com Webhook and/or owner's Telegram (3x/day · 7h cooldown)."""
+    """Push rendered daily_short.mp4 to Make.com Webhook (clean JSON + public video_url) and/or Telegram (3x/day)."""
     if not video_path.exists():
         return {"make_status": "no_video", "telegram_status": "no_video"}
 
@@ -208,7 +230,7 @@ def distribute_daily_video(
 
     meta = build_video_metadata(snapshot, site_cfg)
     video_bytes = video_path.read_bytes()
-    filename = f"perpedge_short_{meta['date']}.mp4"
+    filename = video_path.name if video_path.name.endswith(".mp4") else f"perpedge_short_{meta['date']}.mp4"
 
     make_url = os.environ.get("MAKE_VIDEO_WEBHOOK_URL", "").strip()
     tg_token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
@@ -217,7 +239,7 @@ def distribute_daily_video(
     conn = _init_video_db(db_path)
     result = {"make_status": "not_configured", "telegram_status": "not_configured"}
 
-    # 1) Make.com Webhook (Option B — 100% hands-free YouTube Shorts / IG Reels publishing)
+    # 1) Make.com Webhook (prefers clean JSON + public CDN video_url to avoid Make binary corruption)
     if dry_run or make_url:
         if _can_send_channel(conn, "make", min_hours=min_hours):
             if dry_run:
@@ -237,17 +259,21 @@ def distribute_daily_video(
                         "website_url": meta["website_url"],
                         "telegram_url": meta["telegram_url"],
                         "filename": filename,
+                        "video_url": video_url,
                     }
-                    body, ctype = build_multipart_form(make_fields, "video", filename, video_bytes)
-                    _post_multipart(make_url, body, ctype)
+                    if video_url:
+                        _post_json(make_url, make_fields)
+                    else:
+                        body, ctype = build_multipart_form(make_fields, "video", filename, video_bytes)
+                        _post_multipart(make_url, body, ctype)
                     _record_sent(conn, "make", meta["symbol"])
-                    result["make_status"] = "sent"
+                    result["make_status"] = "sent_json_url" if video_url else "sent_multipart"
                 except Exception as exc:
                     result["make_status"] = f"error: {str(exc)[:180]}"
         else:
             result["make_status"] = "cooldown_skipped"
 
-    # 2) Direct Telegram sendVideo (Option A — delivers MP4 + caption straight to owner's phone)
+    # 2) Direct Telegram sendVideo (Telegram Bot API supports native multipart MP4 binary)
     if dry_run or (tg_token and tg_video_chat):
         if _can_send_channel(conn, "telegram_video", min_hours=min_hours):
             if dry_run:
@@ -274,3 +300,25 @@ def distribute_daily_video(
 
     conn.close()
     return result
+
+
+if __name__ == "__main__":
+    import argparse
+
+    p = argparse.ArgumentParser(description="Distribute rendered PerpEdge MP4 Short")
+    p.add_argument("--video", required=True, help="Path to rendered MP4 file")
+    p.add_argument("--video-url", default="", help="Public direct HTTPS URL to the MP4 file")
+    p.add_argument("--force", action="store_true", help="Bypass 7h cooldown")
+    p.add_argument("--dry-run", action="store_true", help="Do not send network requests")
+    args = p.parse_args()
+
+    with open(BASE_DIR / "data" / "market_snapshot.json", "r", encoding="utf-8") as f:
+        snap = json.load(f)
+    res = distribute_daily_video(
+        snapshot=snap,
+        video_path=Path(args.video),
+        video_url=args.video_url.strip(),
+        dry_run=args.dry_run,
+        min_hours=(0 if args.force else 7),
+    )
+    print(f"Video distribution result -> Make.com: {res['make_status']} | Telegram Video: {res['telegram_status']}")

@@ -13,7 +13,7 @@ on:
         default: false
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   autopilot:
@@ -57,17 +57,33 @@ jobs:
           TELEGRAM_VIDEO_CHAT_ID: ${{ secrets.TELEGRAM_VIDEO_CHAT_ID }}
           FORCE_VIDEO: ${{ inputs.force_video || false }}
         run: |
-          EXTRA_ARGS=""
-          if [ "$FORCE_VIDEO" = "true" ]; then
-            EXTRA_ARGS="--force-video"
-          fi
-          python3 run_autopilot.py --all --live --render-video $EXTRA_ARGS
+          python3 run_autopilot.py --all --live --render-video --skip-video-send
           ls -lh output/social/*/daily_short.mp4
           mkdir -p ready_to_post
           cp output/social/*/daily_short.mp4 ready_to_post/daily_short.mp4
           cp output/social/*/captions_and_launch.md ready_to_post/captions_and_launch.md
           cp output/social/*/x_thread.txt ready_to_post/x_thread.txt
           cp dist/cards/*.svg ready_to_post/
+
+      - name: Publish MP4 to GitHub Release CDN & Notify Make.com + Telegram
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_VIDEO_CHAT_ID: ${{ secrets.TELEGRAM_VIDEO_CHAT_ID }}
+          MAKE_VIDEO_WEBHOOK_URL: ${{ secrets.MAKE_VIDEO_WEBHOOK_URL }}
+          FORCE_VIDEO: ${{ inputs.force_video || false }}
+        run: |
+          MP4_NAME="latest_short.mp4"
+          cp ready_to_post/daily_short.mp4 "ready_to_post/${MP4_NAME}"
+          gh release view daily-short >/dev/null 2>&1 || gh release create daily-short --title "PerpEdge Daily Shorts" --notes "Automated vertical MP4 Shorts"
+          gh release upload daily-short "ready_to_post/${MP4_NAME}" --clobber
+          PUBLIC_MP4_URL="https://github.com/${{ github.repository }}/releases/download/daily-short/${MP4_NAME}"
+          echo "Published clean MP4 CDN URL: ${PUBLIC_MP4_URL}"
+          FORCE_FLAG=""
+          if [ "$FORCE_VIDEO" = "true" ]; then
+            FORCE_FLAG="--force"
+          fi
+          PYTHONPATH=. python3 bot/video_distributor.py --video "ready_to_post/${MP4_NAME}" --video-url "${PUBLIC_MP4_URL}" $FORCE_FLAG
 
       - name: Trigger Cloudflare Rebuild via Deploy Hook
         env:
