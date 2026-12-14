@@ -25,6 +25,7 @@ from bot.alert_engine import dispatch_alerts
 from bot.content_factory import generate_daily_content_pack
 from bot.x_autoposter import build_oauth1_header, compose_tweet, run_x_autoposter
 from bot.video_factory import build_video_scenes, generate_ambient_bed_wav
+from bot.video_distributor import build_multipart_form, build_video_metadata, distribute_daily_video
 
 
 class TestCalculators(unittest.TestCase):
@@ -209,6 +210,32 @@ class TestEndToEndPipeline(unittest.TestCase):
             self.assertIn(site_cfg["domain"], r1["text"])
             r2 = run_x_autoposter(snap, dry_run=True, min_hours=10, db_path=tmp_db)
             self.assertEqual(r2["status"], "cooldown_skipped")
+
+    def test_video_distributor_multipart_and_cooldown(self):
+        snap = collect_market_snapshot(live=False, save=False)
+        with open(BASE_DIR / "config" / "site.json", "r", encoding="utf-8") as f:
+            site_cfg = json.load(f)
+
+        meta = build_video_metadata(snap, site_cfg)
+        self.assertLessEqual(len(meta["title"]), 100)
+        self.assertLessEqual(len(meta["telegram_caption"]), 1024)
+        self.assertIn("#shorts", meta["title"].lower())
+
+        body, ctype = build_multipart_form({"title": meta["title"]}, "video", "test.mp4", b"FAKE_MP4_BYTES")
+        self.assertIn("multipart/form-data; boundary=", ctype)
+        self.assertIn(b'name="video"; filename="test.mp4"', body)
+        self.assertIn(b"FAKE_MP4_BYTES", body)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_mp4 = Path(tmpdir) / "daily_short.mp4"
+            tmp_mp4.write_bytes(b"FAKE_MP4_BYTES")
+            tmp_db = Path(tmpdir) / "vid_state.db"
+            d1 = distribute_daily_video(snap, tmp_mp4, dry_run=True, min_hours=20, db_path=tmp_db)
+            self.assertEqual(d1["make_status"], "dry_run")
+            self.assertEqual(d1["telegram_status"], "dry_run")
+            d2 = distribute_daily_video(snap, tmp_mp4, dry_run=True, min_hours=20, db_path=tmp_db)
+            self.assertEqual(d2["make_status"], "cooldown_skipped")
+            self.assertEqual(d2["telegram_status"], "cooldown_skipped")
 
 
 if __name__ == "__main__":

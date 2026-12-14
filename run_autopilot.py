@@ -31,6 +31,7 @@ from bot.alert_engine import dispatch_alerts
 from bot.content_factory import generate_daily_content_pack
 from bot.x_autoposter import run_x_autoposter
 from bot.video_factory import render_vertical_mp4
+from bot.video_distributor import distribute_daily_video
 
 
 def serve_dist(port: int) -> None:
@@ -100,12 +101,20 @@ def main() -> None:
     print(f"      Status: {x_stats['status']} | Posted: {x_stats['posted']}" + (f" | Tweet ID: {x_stats['tweet_id']}" if x_stats.get("tweet_id") else ""))
 
     if args.render_video:
-        print("[6/6] Rendering 1080x1920 vertical MP4 Short (TikTok / Reels / YouTube Shorts)...")
+        print("[6/7] Rendering 1080x1920 vertical MP4 Short (TikTok / Reels / YouTube Shorts)...")
         with open(BASE_DIR / "config" / "site.json", "r", encoding="utf-8") as f:
             site_cfg = json.load(f)
         mp4_path = Path(content_stats["output_dir"]) / "daily_short.mp4"
         v_stats = render_vertical_mp4(snapshot, site_cfg, mp4_path)
         print(f"      Video status: {v_stats['status']} | Rendered: {v_stats['rendered']}" + (f" | {v_stats.get('duration_sec')}s ({v_stats.get('size_kb')} KB) -> {v_stats.get('path')}" if v_stats.get("rendered") else ""))
+        if v_stats.get("rendered"):
+            print("[7/7] Distributing daily Short (Make.com Webhook + Direct Telegram delivery, 20h cooldown)...")
+            dist_stats = distribute_daily_video(
+                snapshot=snapshot,
+                video_path=mp4_path,
+                dry_run=(args.dry_run_alerts or args.offline),
+            )
+            print(f"      Make.com: {dist_stats['make_status']} | Telegram Video: {dist_stats['telegram_status']}")
 
     if args.serve:
         serve_dist(args.port)
