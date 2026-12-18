@@ -29,7 +29,7 @@ def build_x_thread(snapshot: Dict[str, Any], site_cfg: Dict[str, Any]) -> str:
 
     tweet1 = (
         f"[TWEET 1 — ATTACH dist/cards/daily_arb_landscape.svg]\n"
-        f"Perpetual funding rates are diverging sharply across Hyperliquid, Binance, Bybit & OKX today ({date_str}).\n\n"
+        f"Perpetual funding rates are diverging sharply across Hyperliquid, OKX, Kraken, Gate.io, Bitget, KuCoin & dYdX today ({date_str}).\n\n"
         f"Top delta-neutral spread right now:\n"
         f"${top['symbol']}-PERP at +{top['spread_apr']:.1f}% annualized APR.\n\n"
         f"Here are today's top 3 market-neutral funding setups (net of fees) 🧵👇"
@@ -38,7 +38,7 @@ def build_x_thread(snapshot: Dict[str, Any], site_cfg: Dict[str, Any]) -> str:
         f"[TWEET 2 — LIVE NUMBERS]\n"
         f"Today's Top 3 Cross-Exchange Funding Spreads:\n\n"
         f"{lines_top3}\n\n"
-        f"Note: Hyperliquid settles every 1h while CEXs settle every 8h. All figures above are normalized to true annualized APR."
+        f"Note: DEX & Kraken perps settle every 1h while CEXs settle every 4h–8h. All figures above are normalized to true annualized APR."
     )
     tweet3 = (
         f"[TWEET 3 — RISK & EXECUTION MATH]\n"
@@ -100,7 +100,7 @@ def build_newsletter_html(snapshot: Dict[str, Any], site_cfg: Dict[str, Any]) ->
   <div style="max-width:620px;margin:0 auto;background:#0c1322;border:1px solid #1e293b;border-radius:14px;padding:24px;">
     <div style="color:#34d399;font-size:12px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;">{site_cfg['brand_name']} Daily Funding Digest · {snapshot['generated_at_utc'][:10]}</div>
     <h1 style="font-size:22px;margin:10px 0 8px;color:#ffffff;">Top 5 Delta-Neutral Perpetual Spreads Today</h1>
-    <p style="color:#94a3b8;font-size:14px;line-height:1.5;">Normalized across Hyperliquid (1h), Binance (8h), Bybit (8h), and OKX (8h). Always confirm execution fees and leverage buffers before entering.</p>
+    <p style="color:#94a3b8;font-size:14px;line-height:1.5;">Normalized across 9 top CEX &amp; DEX venues (1h, 4h, and 8h funding intervals). Always confirm execution fees and leverage buffers before entering.</p>
     <table style="width:100%;border-collapse:collapse;font-size:13px;margin:18px 0;">
       <thead>
         <tr style="text-align:left;color:#64748b;border-bottom:1px solid #2d3f5e;">
@@ -158,7 +158,7 @@ Comment "PERP" or grab the free live screener + Telegram alerts via the link in 
 +{top['spread_apr']:.0f}% APR Crypto Funding Spread on ${top['symbol']} Right Now (Math Explained)
 
 **Description:**
-Live cross-exchange perpetual funding rate arbitrage spreads across Hyperliquid, Binance, Bybit & OKX ({date_str}).
+Live cross-exchange perpetual funding rate arbitrage spreads across Hyperliquid, OKX, Kraken, Gate.io, Bitget, KuCoin & dYdX ({date_str}).
 🔎 Free Live Screener & Calculators: {domain}/
 ⚡ Free Live Telegram Alerts: {tg}
 Informational analytics only — not financial advice.
@@ -172,13 +172,13 @@ Free Telegram funding alerts (>=25% APR): {tg}
 
 ## 4. Reddit Launch Post (r/algotrading, r/defi, r/SideProject — Copy & Paste)
 **Title:**
-I built a free live cross-exchange perpetual funding arbitrage & fee break-even screener (Hyperliquid 1h vs Binance/Bybit/OKX 8h normalized)
+I built a free live cross-exchange perpetual funding arbitrage & fee break-even screener (9 CEX & DEX venues normalized to true APR)
 
 **Body:**
-Hey everyone — I got tired of manually checking 4 exchange tabs and normalizing Hyperliquid's 1-hour funding intervals against CEX 8-hour intervals (plus calculating round-trip taker fee break-even hours before entering a delta-neutral pair).
+Hey everyone — I got tired of manually checking 9 exchange tabs and normalizing 1-hour DEX/Kraken funding intervals against 4h/8h CEX intervals (plus calculating round-trip taker fee break-even hours before entering a delta-neutral pair).
 
 So I built **PerpEdge**, a lightweight free web screener + risk suite:
-- Live screener normalizing Hyperliquid (1h), Binance, Bybit & OKX funding rates to true annualized APR: {domain}/
+- Live screener normalizing Hyperliquid, OKX, Kraken, Gate.io, Bitget, KuCoin, dYdX, Binance & Bybit funding rates to true annualized APR: {domain}/
 - Per-coin funding arbitrage simulator with maker/taker fee break-even math (e.g. today ${top['symbol']} is showing a +{top['spread_apr']:.1f}% APR spread, {be:.1f}h taker break-even): {domain}/funding-rate/{top['slug']}/
 - Isolated/Cross perpetual liquidation & Half-Kelly position sizing calculators: {domain}/liquidation-calculator/btc/
 

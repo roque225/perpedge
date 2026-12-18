@@ -22,6 +22,6 @@
   },
   "seo": {
     "default_title": "PerpEdge — Live Crypto Perpetual Funding Rate Arbitrage & Risk Calculators",
-    "default_description": "Track live cross-exchange perpetual funding rate arbitrage across Hyperliquid, Binance, Bybit & OKX. Free liquidation, position size, and exchange fee calculators."
+    "default_description": "Track live cross-exchange perpetual funding rate arbitrage across 9 top CEX & DEX venues (Hyperliquid, OKX, Kraken, Gate.io, Bitget, KuCoin, dYdX, Binance & Bybit). Free liquidation, position size, and exchange fee calculators."
   }
 }

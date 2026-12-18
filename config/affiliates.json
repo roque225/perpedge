@@ -52,6 +52,71 @@
       "cta_label": "Trade on OKX (Low Taker Fees)",
       "commission_note": "30%–50% recurring commission",
       "badge": "Portfolio Margin"
+    },
+    "kraken": {
+      "name": "Kraken Futures",
+      "type": "Regulated CEX",
+      "funding_interval_hours": 1,
+      "maker_fee_bps": 2.0,
+      "taker_fee_bps": 5.0,
+      "max_leverage": 50,
+      "kyc_required": true,
+      "affiliate_url": "https://pro.kraken.com/",
+      "cta_label": "Trade on Kraken Futures (1h Funding)",
+      "commission_note": "20% recurring affiliate share",
+      "badge": "1h Funding · Regulated"
+    },
+    "gateio": {
+      "name": "Gate.io",
+      "type": "Centralized Exchange",
+      "funding_interval_hours": 8,
+      "maker_fee_bps": 2.0,
+      "taker_fee_bps": 5.0,
+      "max_leverage": 100,
+      "kyc_required": true,
+      "affiliate_url": "https://www.gate.io/futures/USDT/BTC_USDT",
+      "cta_label": "Trade on Gate.io Futures",
+      "commission_note": "40% recurring trading fee rebate",
+      "badge": "Deep Altcoin Perps"
+    },
+    "bitget": {
+      "name": "Bitget",
+      "type": "Centralized Exchange",
+      "funding_interval_hours": 8,
+      "maker_fee_bps": 2.0,
+      "taker_fee_bps": 6.0,
+      "max_leverage": 125,
+      "kyc_required": true,
+      "affiliate_url": "https://www.bitget.com/futures/usdt/BTCUSDT",
+      "cta_label": "Trade on Bitget Futures",
+      "commission_note": "40%–50% recurring commission",
+      "badge": "Top-4 Perp Volume"
+    },
+    "kucoin": {
+      "name": "KuCoin",
+      "type": "Centralized Exchange",
+      "funding_interval_hours": 8,
+      "maker_fee_bps": 2.0,
+      "taker_fee_bps": 6.0,
+      "max_leverage": 100,
+      "kyc_required": true,
+      "affiliate_url": "https://www.kucoin.com/futures/trade/XBTUSDTM",
+      "cta_label": "Trade on KuCoin Futures",
+      "commission_note": "40% recurring commission",
+      "badge": "Global Alt Liquidity"
+    },
+    "dydx": {
+      "name": "dYdX v4",
+      "type": "On-Chain Perp DEX",
+      "funding_interval_hours": 1,
+      "maker_fee_bps": 1.0,
+      "taker_fee_bps": 5.0,
+      "max_leverage": 50,
+      "kyc_required": false,
+      "affiliate_url": "https://dydx.trade/",
+      "cta_label": "Trade on dYdX v4 (No KYC)",
+      "commission_note": "On-chain affiliate rebates",
+      "badge": "1h Funding · Self-Custody"
     }
   },
   "partners": {

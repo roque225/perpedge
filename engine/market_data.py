@@ -1,10 +1,15 @@
 """Live multi-exchange perpetual funding rate & mark price aggregator.
 
-Fetches public REST endpoints (no API keys required) from:
+Fetches public REST endpoints (no API keys required) from 9 CEX & DEX venues:
 - Hyperliquid (1h funding interval)
+- OKX USDT-SWAP (dynamic interval)
+- Kraken Futures (1h funding interval, US-accessible)
+- Gate.io USDT Perpetuals (dynamic 4h/8h interval)
+- Bitget USDT Perpetuals (dynamic 4h/8h interval)
+- KuCoin Futures (dynamic 4h/8h interval)
+- dYdX v4 (1h funding interval, liquid active markets)
 - Binance Futures (8h / dynamic interval)
 - Bybit Linear Perpetuals (dynamic fundingIntervalHour)
-- OKX USDT-SWAP (concurrent funding-rate queries)
 
 Production integrity rule:
 - When live=True and >= 2 venues respond live, ONLY live venue quotes are used
@@ -229,6 +234,201 @@ def fetch_okx(target_symbols: set) -> Dict[str, Dict[str, Any]]:
     return out
 
 
+def fetch_kraken(target_symbols: set) -> Dict[str, Dict[str, Any]]:
+    """Fetch 1-hour linear perpetual funding rates from Kraken Futures (PF_*USD).
+
+    Kraken's /v3/tickers fundingRate is denominated in USD per 1 contract per hour,
+    so relative 1h funding rate = fundingRate / markPrice (verified against /v4/historicalfundingrates).
+    """
+    out: Dict[str, Dict[str, Any]] = {}
+    res = _http_json("https://futures.kraken.com/derivatives/api/v3/tickers")
+    rows = res.get("tickers", []) if isinstance(res, dict) else []
+    for row in rows:
+        raw_sym = row.get("symbol", "")
+        if not raw_sym.startswith("PF_") or not raw_sym.endswith("USD"):
+            continue
+        if row.get("suspended") or row.get("tag") != "perpetual":
+            continue
+        base = raw_sym[3:-3].upper()
+        if base == "XBT":
+            base = "BTC"
+        if base not in target_symbols:
+            continue
+        try:
+            mark_px = float(row.get("markPrice") or 0.0)
+            oi = float(row.get("openInterest") or 0.0)
+            raw_fr = row.get("fundingRate")
+            if mark_px <= 0 or oi <= 0 or raw_fr is None:
+                continue
+            rate_1h = float(raw_fr) / mark_px
+            out[base] = {
+                "mark_price": mark_px,
+                "rate_8h_pct": funding_rate_to_8h_pct(rate_1h, interval_hours=1.0),
+                "apr": funding_rate_to_apr(rate_1h, interval_hours=1.0),
+                "interval_h": 1,
+            }
+        except (ValueError, TypeError):
+            continue
+    return out
+
+
+def fetch_gateio(target_symbols: set) -> Dict[str, Dict[str, Any]]:
+    """Fetch live USDT perpetual funding rates & dynamic intervals from Gate.io."""
+    out: Dict[str, Dict[str, Any]] = {}
+    rows = _http_json("https://api.gateio.ws/api/v4/futures/usdt/contracts")
+    if not isinstance(rows, list):
+        return out
+    for row in rows:
+        name = row.get("name", "")
+        if not name.endswith("_USDT") or row.get("in_delisting"):
+            continue
+        base = name[:-5].upper()
+        scale = 1.0
+        if base.startswith("1000") and base[4:] in target_symbols:
+            base = base[4:]
+            scale = 1000.0
+        if base not in target_symbols:
+            continue
+        try:
+            fr_raw = row.get("funding_rate")
+            mark_px = float(row.get("mark_price") or 0.0) / scale
+            if mark_px <= 0 or fr_raw in (None, ""):
+                continue
+            rate = float(fr_raw)
+            iv_sec = float(row.get("funding_interval") or 28800.0)
+            interval_h = (iv_sec / 3600.0) if iv_sec > 0 else 8.0
+            out[base] = {
+                "mark_price": mark_px,
+                "rate_8h_pct": funding_rate_to_8h_pct(rate, interval_hours=interval_h),
+                "apr": funding_rate_to_apr(rate, interval_hours=interval_h),
+                "interval_h": int(round(interval_h)),
+            }
+        except (ValueError, TypeError):
+            continue
+    return out
+
+
+def fetch_bitget(target_symbols: set) -> Dict[str, Dict[str, Any]]:
+    """Fetch live USDT-FUTURES funding rates & exact intervals from Bitget V2 API."""
+    out: Dict[str, Dict[str, Any]] = {}
+    interval_map: Dict[str, float] = {}
+    rate_map: Dict[str, float] = {}
+    try:
+        fr_res = _http_json(
+            "https://api.bitget.com/api/v2/mix/market/current-fund-rate?productType=USDT-FUTURES",
+            timeout=8,
+            retries=1,
+        )
+        for item in fr_res.get("data", []) if isinstance(fr_res, dict) else []:
+            sym_k = item.get("symbol", "")
+            if not sym_k:
+                continue
+            iv = item.get("fundingRateInterval")
+            if iv:
+                interval_map[sym_k] = float(iv)
+            fr = item.get("fundingRate")
+            if fr not in (None, ""):
+                rate_map[sym_k] = float(fr)
+    except Exception:
+        pass
+
+    tk_res = _http_json("https://api.bitget.com/api/v2/mix/market/tickers?productType=USDT-FUTURES")
+    rows = tk_res.get("data", []) if isinstance(tk_res, dict) else []
+    for row in rows:
+        raw_sym = row.get("symbol", "")
+        if not raw_sym.endswith("USDT"):
+            continue
+        base = raw_sym[:-4].upper()
+        scale = 1.0
+        if base.startswith("1000") and base[4:] in target_symbols:
+            base = base[4:]
+            scale = 1000.0
+        if base not in target_symbols:
+            continue
+        try:
+            mark_px = float(row.get("markPrice") or 0.0) / scale
+            fr_raw = rate_map.get(raw_sym, row.get("fundingRate"))
+            if mark_px <= 0 or fr_raw in (None, ""):
+                continue
+            rate = float(fr_raw)
+            interval_h = interval_map.get(raw_sym, 8.0)
+            out[base] = {
+                "mark_price": mark_px,
+                "rate_8h_pct": funding_rate_to_8h_pct(rate, interval_hours=interval_h),
+                "apr": funding_rate_to_apr(rate, interval_hours=interval_h),
+                "interval_h": int(round(interval_h)),
+            }
+        except (ValueError, TypeError):
+            continue
+    return out
+
+
+def fetch_kucoin(target_symbols: set) -> Dict[str, Dict[str, Any]]:
+    """Fetch live active perpetual funding rates & exact granularity from KuCoin Futures."""
+    out: Dict[str, Dict[str, Any]] = {}
+    res = _http_json("https://api-futures.kucoin.com/api/v1/contracts/active")
+    rows = res.get("data", []) if isinstance(res, dict) else []
+    for row in rows:
+        raw_sym = row.get("symbol", "")
+        if not raw_sym.endswith("USDTM") or row.get("status") != "Open":
+            continue
+        base = raw_sym[:-5].upper()
+        if base == "XBT":
+            base = "BTC"
+        scale = 1.0
+        if base.startswith("1000") and base[4:] in target_symbols:
+            base = base[4:]
+            scale = 1000.0
+        if base not in target_symbols:
+            continue
+        try:
+            mark_px = float(row.get("markPrice") or 0.0) / scale
+            fr_raw = row.get("fundingFeeRate")
+            if mark_px <= 0 or fr_raw is None:
+                continue
+            rate = float(fr_raw)
+            gran_ms = float(row.get("fundingRateGranularity") or 28800000.0)
+            interval_h = (gran_ms / 3600000.0) if gran_ms > 0 else 8.0
+            out[base] = {
+                "mark_price": mark_px,
+                "rate_8h_pct": funding_rate_to_8h_pct(rate, interval_hours=interval_h),
+                "apr": funding_rate_to_apr(rate, interval_hours=interval_h),
+                "interval_h": int(round(interval_h)),
+            }
+        except (ValueError, TypeError):
+            continue
+    return out
+
+
+def fetch_dydx(target_symbols: set) -> Dict[str, Dict[str, Any]]:
+    """Fetch 1-hour perpetual funding rates from dYdX v4 Indexer (liquid active markets >= $50k 24h vol)."""
+    out: Dict[str, Dict[str, Any]] = {}
+    res = _http_json("https://indexer.dydx.trade/v4/perpetualMarkets")
+    mkts = res.get("markets", {}) if isinstance(res, dict) else {}
+    for mkt_key, m in mkts.items():
+        if not mkt_key.endswith("-USD") or m.get("status") != "ACTIVE":
+            continue
+        base = mkt_key[:-4].upper()
+        if base not in target_symbols:
+            continue
+        try:
+            vol_24h = float(m.get("volume24H") or 0.0)
+            mark_px = float(m.get("oraclePrice") or 0.0)
+            fr_raw = m.get("nextFundingRate")
+            if mark_px <= 0 or vol_24h < 50000.0 or fr_raw in (None, ""):
+                continue
+            rate_1h = float(fr_raw)
+            out[base] = {
+                "mark_price": mark_px,
+                "rate_8h_pct": funding_rate_to_8h_pct(rate_1h, interval_hours=1.0),
+                "apr": funding_rate_to_apr(rate_1h, interval_hours=1.0),
+                "interval_h": 1,
+            }
+        except (ValueError, TypeError):
+            continue
+    return out
+
+
 def load_seed_snapshot() -> Dict[str, Any]:
     with open(SEED_PATH, "r", encoding="utf-8") as f:
         return json.load(f)
@@ -305,11 +505,16 @@ def collect_market_snapshot(live: bool = True, save: bool = True) -> Dict[str, A
     if live:
         fetchers = [
             ("hyperliquid", fetch_hyperliquid),
+            ("okx", fetch_okx),
+            ("kraken", fetch_kraken),
+            ("gateio", fetch_gateio),
+            ("bitget", fetch_bitget),
+            ("kucoin", fetch_kucoin),
+            ("dydx", fetch_dydx),
             ("bybit", fetch_bybit),
             ("binance", fetch_binance),
-            ("okx", fetch_okx),
         ]
-        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=len(fetchers)) as pool:
             future_map = {pool.submit(fn, target_symbols): vname for vname, fn in fetchers}
             for fut in concurrent.futures.as_completed(future_map):
                 vname = future_map[fut]

@@ -89,7 +89,7 @@ def build_video_metadata(snapshot: Dict[str, Any], site_cfg: Dict[str, Any]) -> 
         title = title[:92] + "..."
 
     description = (
-        f"Live cross-exchange perpetual funding arbitrage across Hyperliquid, Binance, Bybit & OKX ({date_str}).\n\n"
+        f"Live cross-exchange perpetual funding arbitrage across Hyperliquid, OKX, Kraken, Gate.io, Bitget, KuCoin & dYdX ({date_str}).\n\n"
         f"Top Spread Today: ${top['symbol']} (+{top['spread_apr']:.1f}% APR | Long {top['long_venue_name']} / Short {top['short_venue_name']} | {be:.0f}h fee break-even)\n\n"
         f"Free Live Screener & Calculators: {domain}/\n"
         f"Free Live Telegram Alerts: {tg}\n\n"

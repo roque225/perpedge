@@ -2,8 +2,8 @@
 """PerpEdge Master Autopilot Runner.
 
 Single command to run the entire automated digital income pipeline:
-1. Fetch live cross-exchange funding rates (Hyperliquid, Bybit, Binance, OKX)
-2. Build 80+ programmatic SEO pages, JSON feed, sitemap.xml, llms.txt & SVG visual cards
+1. Fetch live cross-exchange funding rates across 9 CEX & DEX venues (Hyperliquid, OKX, Kraken, Gate.io, Bitget, KuCoin, dYdX, Bybit, Binance)
+2. Build 110+ programmatic SEO pages, JSON feed, sitemap.xml, llms.txt & SVG visual cards
 3. Dispatch deduplicated Telegram & Discord arbitrage alerts
 4. Generate daily X thread, YouTube Shorts script, and HTML email newsletter
 
@@ -74,9 +74,11 @@ def main() -> None:
     print(f"[1/5] Collecting perpetual funding market data (live={use_live})...")
     snapshot = collect_market_snapshot(live=use_live, save=True)
     print(
-        f"      Source: {snapshot['source']} | Coins: {snapshot['total_coins']} | "
-        f"Top Spread: +{snapshot['top_spread_apr']:.2f}% APR"
+        f"      Source: {snapshot['source']} | Live venues ({len(snapshot.get('live_venues', []))}): {snapshot.get('live_venues', [])} | "
+        f"Coins: {snapshot['total_coins']} | Top Spread: +{snapshot['top_spread_apr']:.2f}% APR"
     )
+    if snapshot.get("venue_errors"):
+        print(f"      Venue errors (non-fatal): {snapshot['venue_errors']}")
 
     print("[2/5] Building programmatic SEO site + SVG social cards...")
     build_stats = build_site(snapshot=snapshot)

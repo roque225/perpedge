@@ -33,7 +33,10 @@ class TestCalculators(unittest.TestCase):
         # 0.0001 per 8h = 0.01% per 8h -> 10.95% APR
         self.assertAlmostEqual(funding_rate_to_apr(0.0001, 8.0), 10.95, places=2)
         self.assertAlmostEqual(funding_rate_to_8h_pct(0.0001, 8.0), 0.01, places=4)
-        # Hyperliquid 1h equivalent of 0.0001/8h is 0.0000125/1h -> same 10.95% APR
+        # 4h funding (e.g. Gate.io / Bitget / KuCoin HYPE): 0.00005 per 4h -> same 10.95% APR
+        self.assertAlmostEqual(funding_rate_to_apr(0.00005, 4.0), 10.95, places=2)
+        self.assertAlmostEqual(funding_rate_to_8h_pct(0.00005, 4.0), 0.01, places=4)
+        # 1h funding (Hyperliquid / Kraken / dYdX): 0.0000125 per 1h -> same 10.95% APR
         self.assertAlmostEqual(funding_rate_to_apr(0.0000125, 1.0), 10.95, places=2)
         self.assertAlmostEqual(funding_rate_to_8h_pct(0.0000125, 1.0), 0.01, places=4)
 
@@ -111,9 +114,11 @@ class TestEndToEndPipeline(unittest.TestCase):
         self.assertGreater(snap["top_spread_apr"], 30.0)
 
         # Build pSEO static site
+        with open(BASE_DIR / "config" / "affiliates.json", "r", encoding="utf-8") as f:
+            n_ex = len(json.load(f)["exchanges"])
+        expected_pages = 2 + (25 * 3) + (n_ex * (n_ex - 1) // 2)
         stats = build_site(snapshot=snap)
-        # 1 home + 1 pro + (25 * 3 coin pages) + 6 exchange comparisons = 83 pages
-        self.assertEqual(stats["pages_generated"], 83)
+        self.assertEqual(stats["pages_generated"], expected_pages)
         self.assertEqual(stats["cards_generated"], 2)
 
         # Verify critical SEO & product artifacts exist and are valid
@@ -123,6 +128,8 @@ class TestEndToEndPipeline(unittest.TestCase):
         self.assertTrue((DIST_DIR / "liquidation-calculator" / "sol" / "index.html").exists())
         self.assertTrue((DIST_DIR / "position-size-calculator" / "eth" / "index.html").exists())
         self.assertTrue((DIST_DIR / "compare" / "hyperliquid-vs-bybit" / "index.html").exists())
+        self.assertTrue((DIST_DIR / "compare" / "hyperliquid-vs-kraken" / "index.html").exists())
+        self.assertTrue((DIST_DIR / "compare" / "okx-vs-gateio" / "index.html").exists())
         self.assertTrue((DIST_DIR / "sitemap.xml").exists())
         self.assertTrue((DIST_DIR / "robots.txt").exists())
         self.assertTrue((DIST_DIR / "llms.txt").exists())
@@ -130,7 +137,7 @@ class TestEndToEndPipeline(unittest.TestCase):
         self.assertTrue((DIST_DIR / "cards" / "daily_arb_vertical.svg").exists())
 
         sitemap = (DIST_DIR / "sitemap.xml").read_text(encoding="utf-8")
-        self.assertEqual(sitemap.count("<url>"), 83)
+        self.assertEqual(sitemap.count("<url>"), expected_pages)
 
         svg_land = (DIST_DIR / "cards" / "daily_arb_landscape.svg").read_text(encoding="utf-8")
         self.assertIn("<svg", svg_land)

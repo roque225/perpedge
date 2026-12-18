@@ -66,7 +66,7 @@ def generate_landscape_arb_card(snapshot: Dict[str, Any], site_cfg: Dict[str, An
   <text x="1152" y="62" text-anchor="end" fill="#94a3b8" font-family="ui-monospace, monospace" font-size="15">{ts}</text>
 
   <text x="48" y="122" fill="#f8fafc" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="40" font-weight="800">Top Delta-Neutral Funding Rate Spreads</text>
-  <text x="48" y="156" fill="#94a3b8" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="19">Cross-Exchange Annualized Carry across Hyperliquid, Binance, Bybit &amp; OKX ($10K/leg est.)</text>
+  <text x="48" y="156" fill="#94a3b8" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="19">Cross-Exchange Annualized Carry across 9 Top CEX &amp; DEX Perp Venues ($10K/leg est.)</text>
 
   <!-- Column headers -->
   <text x="120" y="198" fill="#64748b" font-family="ui-monospace, monospace" font-size="13" font-weight="700">ASSET</text>
@@ -132,7 +132,7 @@ def generate_vertical_shorts_card(snapshot: Dict[str, Any], site_cfg: Dict[str, 
 
   <text x="64" y="242" fill="#f8fafc" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="68" font-weight="900">Top 5 Delta-Neutral</text>
   <text x="64" y="320" fill="#34d399" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="68" font-weight="900">Funding Arb Spreads</text>
-  <text x="64" y="378" fill="#94a3b8" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="28">Hyperliquid · Binance · Bybit · OKX Perpetuals</text>
+  <text x="64" y="378" fill="#94a3b8" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="28">Hyperliquid · OKX · Kraken · Gate.io · Bitget · KuCoin · dYdX</text>
 
   {''.join(cards)}
 

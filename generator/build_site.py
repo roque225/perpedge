@@ -141,7 +141,7 @@ def build_site(snapshot: Dict[str, Any] = None, live: bool = False) -> Dict[str,
         _write(DIST_DIR / "position-size-calculator" / slug / "index.html", html_pos)
         urls.append((f"{domain}/position-size-calculator/{slug}/", "0.75"))
 
-    # 5. Head-to-Head Exchange Fee Comparison pSEO Pages (6 combinations)
+    # 5. Head-to-Head Exchange Fee Comparison pSEO Pages (all C(N,2) combinations)
     ex_ids = list(affiliates_cfg["exchanges"].keys())
     all_pairs = list(combinations(ex_ids, 2))
     for ex_a, ex_b in all_pairs:

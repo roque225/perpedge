@@ -737,7 +737,7 @@ def render_base_layout(
       <div class="footer-grid">
         <div>
           <div class="brand" style="margin-bottom:10px;"><span class="brand-mark">PE</span><span>{brand}</span></div>
-          <p style="max-width:340px;">Automated perpetual futures intelligence across Hyperliquid, Binance, Bybit, and OKX. Built for quantitative traders who measure fees, carry, and liquidation risk before clicking execute.</p>
+          <p style="max-width:340px;">Automated perpetual futures intelligence across 9 leading CEX &amp; DEX venues (Hyperliquid, OKX, Kraken, Gate.io, Bitget, KuCoin, dYdX, Binance &amp; Bybit). Built for quantitative traders who measure fees, carry, and liquidation risk before clicking execute.</p>
           <p style="margin-top:10px;font-size:11.5px;color:#64748b;">Disclaimer: Informational tools only, not financial advice. Perpetual futures carry high risk of loss. Some exchange links are partner referral links that give you fee discounts at no extra cost.</p>
         </div>
         <div>
@@ -752,8 +752,9 @@ def render_base_layout(
           <h4>Compare &amp; Pro</h4>
           <ul>
             <li><a href="{prefix}compare/hyperliquid-vs-bybit/">Hyperliquid vs Bybit</a></li>
-            <li><a href="{prefix}compare/hyperliquid-vs-binance/">Hyperliquid vs Binance</a></li>
-            <li><a href="{prefix}compare/bybit-vs-okx/">Bybit vs OKX</a></li>
+            <li><a href="{prefix}compare/hyperliquid-vs-kraken/">Hyperliquid vs Kraken</a></li>
+            <li><a href="{prefix}compare/hyperliquid-vs-dydx/">Hyperliquid vs dYdX</a></li>
+            <li><a href="{prefix}compare/okx-vs-gateio/">OKX vs Gate.io</a></li>
             <li><a href="{prefix}pro/">Pro Alerts (${pricing['pro_monthly_usd']}/mo)</a></li>
             <li><a href="{prefix}pro/#kit">Python Risk Kit (${pricing['digital_kit_usd']})</a></li>
             <li><a href="{esc(affiliates_cfg['partners']['koinly']['affiliate_url'])}" target="_blank" rel="nofollow sponsored noopener">Crypto Futures Tax (Koinly)</a></li>
@@ -873,11 +874,13 @@ def render_home_page(
         f'<a class="chip" href="funding-rate/{c["slug"]}/">{esc(c["symbol"])} Funding</a>'
         for c in coins_cfg
     )
+    live_cnt = len(snapshot.get("live_venues", []))
+    venue_sub = f"{live_cnt} live feeds · 1h/4h/8h normalized" if live_cnt else "Normalized 1h, 4h &amp; 8h rates"
 
     body = f"""
     <section class="hero">
       <div class="eyebrow"><span class="pulse-dot"></span>Live Delta-Neutral Yield Radar</div>
-      <h1>Capture <span class="gradient-text">Perpetual Funding Arbitrage</span><br/>Across Hyperliquid, Binance, Bybit &amp; OKX</h1>
+      <h1>Capture <span class="gradient-text">Perpetual Funding Arbitrage</span><br/>Across {len(exchanges)} Top Crypto Perp Exchanges</h1>
       <p class="lead">Compare normalized annualized funding spreads in real time, verify round-trip fee break-even hours, and calculate exact liquidation &amp; position sizing before deploying capital.</p>
       <div style="display:flex;gap:12px;flex-wrap:wrap;">
         <a href="#screener" class="btn btn-primary">View Live Arb Screener ↓</a>
@@ -904,8 +907,8 @@ def render_home_page(
         </div>
         <div class="kpi-card">
           <div class="kpi-label">Venues Tracked</div>
-          <div class="kpi-val mono">4 Exchanges</div>
-          <div class="kpi-sub">Normalized 1h (DEX) &amp; 8h (CEX) rates</div>
+          <div class="kpi-val mono">{len(exchanges)} Exchanges</div>
+          <div class="kpi-sub">{venue_sub}</div>
         </div>
       </div>
     </section>
@@ -965,7 +968,7 @@ def render_home_page(
         </div>
         <a href="compare/hyperliquid-vs-bybit/" class="btn btn-secondary btn-sm">Open Interactive Fee Comparator →</a>
       </div>
-      <div class="cards-2">{''.join(ex_cards)}</div>
+      <div class="cards-3">{''.join(ex_cards)}</div>
     </section>
 
     <section class="panel">
@@ -1153,7 +1156,7 @@ def render_coin_funding_page(
       </div>
       <div class="faq-item">
         <h3>How often does {esc(sym)} funding settle?</h3>
-        <p>Hyperliquid settles perpetual funding continuously every 1 hour, whereas Binance, Bybit, and OKX typically settle every 8 hours. PerpEdge normalizes every venue to both 8-hour equivalent percentages and annualized APR so comparisons are exact.</p>
+        <p>Hyperliquid, Kraken Futures, and dYdX v4 settle perpetual funding every 1 hour, whereas OKX, Gate.io, Bitget, KuCoin, Binance, and Bybit settle every 4h or 8h depending on the pair. PerpEdge normalizes every venue to both 8-hour equivalent percentages and annualized APR so comparisons are exact.</p>
       </div>
     </section>
 
@@ -1184,7 +1187,7 @@ def render_coin_funding_page(
                 "name": f"How often does {sym} perpetual funding settle?",
                 "acceptedAnswer": {
                     "@type": "Answer",
-                    "text": "Hyperliquid settles every 1 hour while Binance, Bybit, and OKX settle every 8 hours.",
+                    "text": "Hyperliquid, Kraken Futures, and dYdX settle every 1 hour while OKX, Gate.io, Bitget, KuCoin, Binance, and Bybit settle every 4h or 8h.",
                 },
             },
         ],
@@ -1192,7 +1195,7 @@ def render_coin_funding_page(
 
     return render_base_layout(
         title=f"{coin['name']} ({sym}) Funding Rate & Arbitrage Calculator — Live Spreads | {site_cfg['brand_name']}",
-        description=f"Live {sym} perpetual funding rate across Hyperliquid, Binance, Bybit & OKX. Current spread: +{opp['spread_apr']:.1f}% APR. Simulate net arbitrage profit after fees.",
+        description=f"Live {sym} perpetual funding rate across {len(exchanges)} top CEX & DEX venues (Hyperliquid, OKX, Kraken, Gate.io, Bitget, KuCoin, dYdX, Binance & Bybit). Current spread: +{opp['spread_apr']:.1f}% APR.",
         canonical_path=f"/funding-rate/{slug}/",
         body_html=body,
         site_cfg=site_cfg,
@@ -1228,7 +1231,7 @@ def render_coin_liquidation_page(
       </div>
       <div class="eyebrow">Isolated &amp; Cross Margin · Up to {coin['max_leverage']}x</div>
       <h1>{esc(coin['name'])} ({esc(sym)}) <span class="gradient-text">Perpetual Liquidation Calculator</span></h1>
-      <p class="lead">Calculate exact {esc(sym)}-USDT perpetual liquidation price, required initial margin, and liquidation buffer across Hyperliquid, Binance, Bybit, and OKX including maintenance margin ({mmr_pct}%) and closing taker fees.</p>
+      <p class="lead">Calculate exact {esc(sym)}-USDT perpetual liquidation price, required initial margin, and liquidation buffer across {len(exchanges)} leading perp exchanges (Hyperliquid, OKX, Kraken, Gate.io, Bitget, KuCoin, dYdX, Binance &amp; Bybit) including maintenance margin ({mmr_pct}%) and closing taker fees.</p>
     </div>
 
     <section class="panel" id="liq-calc">
@@ -1263,8 +1266,9 @@ def render_coin_liquidation_page(
               <label>Exchange Taker Fee (bps)</label>
               <select id="liq-fee">
                 <option value="3.5">Hyperliquid (3.5 bps)</option>
-                <option value="5.0" selected>Binance / OKX (5.0 bps)</option>
+                <option value="5.0" selected>OKX / Kraken / Gate.io / dYdX / Binance (5.0 bps)</option>
                 <option value="5.5">Bybit (5.5 bps)</option>
+                <option value="6.0">Bitget / KuCoin (6.0 bps)</option>
               </select>
             </div>
           </div>
@@ -1302,7 +1306,7 @@ def render_coin_liquidation_page(
 
     return render_base_layout(
         title=f"{coin['name']} ({sym}) Liquidation Price Calculator — Long & Short Leverage | {site_cfg['brand_name']}",
-        description=f"Free {sym} perpetual futures liquidation calculator. Compute exact Long/Short isolated & cross margin liquidation prices for Hyperliquid, Binance, Bybit & OKX.",
+        description=f"Free {sym} perpetual futures liquidation calculator. Compute exact Long/Short isolated & cross margin liquidation prices across Hyperliquid, OKX, Kraken, Gate.io, Bitget, KuCoin, dYdX, Binance & Bybit.",
         canonical_path=f"/liquidation-calculator/{slug}/",
         body_html=body,
         site_cfg=site_cfg,
@@ -1578,7 +1582,7 @@ def render_pro_page(
           <li>✓ <strong>All 25+ perpetual pairs</strong> unlocked</li>
           <li>✓ Private VIP Telegram &amp; Discord alerts (&ge;15% APR)</li>
           <li>✓ Instant CSV screener exports</li>
-          <li>✓ Early access to new DEX venues (dYdX, Drift)</li>
+          <li>✓ Live multi-venue coverage across 9 CEX &amp; DEX feeds</li>
         </ul>
         <div style="display:grid;gap:8px;margin-top:auto;">
           <a href="{esc(p['polar_pro_monthly_url'])}" target="_blank" rel="noopener" class="btn btn-primary">Start Pro (${p['pro_monthly_usd']}/mo · Card)</a>
