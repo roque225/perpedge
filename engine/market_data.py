@@ -456,6 +456,10 @@ def build_opportunities(
 
         long_ex_cfg = exchanges_cfg.get(long_venue, {"taker_fee_bps": 5.0, "name": long_venue.title()})
         short_ex_cfg = exchanges_cfg.get(short_venue, {"taker_fee_bps": 5.0, "name": short_venue.title()})
+        ref_mark_px = mdata.get("mark_price", 0.0)
+        long_px = float(long_data.get("mark_price") or ref_mark_px or 0.0)
+        short_px = float(short_data.get("mark_price") or ref_mark_px or 0.0)
+        entry_basis_pct = round(((short_px - long_px) / long_px) * 100.0, 3) if (long_px > 0 and short_px > 0) else 0.0
 
         metrics = compute_arbitrage_metrics(
             long_apr=long_data["apr"],
@@ -473,15 +477,18 @@ def build_opportunities(
             "name": meta["name"],
             "sector": meta["sector"],
             "volatility_profile": meta["volatility_profile"],
-            "mark_price": mdata.get("mark_price", meta.get("default_price", 0.0)),
+            "mark_price": ref_mark_px or meta.get("default_price", 0.0),
             "long_venue": long_venue,
             "long_venue_name": long_ex_cfg["name"],
             "long_apr": long_data["apr"],
             "long_rate_8h_pct": long_data["rate_8h_pct"],
+            "long_mark_price": long_px,
             "short_venue": short_venue,
             "short_venue_name": short_ex_cfg["name"],
             "short_apr": short_data["apr"],
             "short_rate_8h_pct": short_data["rate_8h_pct"],
+            "short_mark_price": short_px,
+            "entry_basis_pct": entry_basis_pct,
             **metrics,
         })
 
@@ -538,6 +545,7 @@ def collect_market_snapshot(live: bool = True, save: bool = True) -> Dict[str, A
                 if item["mark_price"] > 0:
                     merged_markets[sym]["mark_price"] = item["mark_price"]
                 merged_markets[sym]["venues"][vname] = {
+                    "mark_price": item["mark_price"],
                     "rate_8h_pct": item["rate_8h_pct"],
                     "apr": item["apr"],
                     "interval_h": item["interval_h"],

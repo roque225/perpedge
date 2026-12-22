@@ -143,16 +143,29 @@ class TestEndToEndPipeline(unittest.TestCase):
         self.assertIn("<svg", svg_land)
         self.assertIn("Top Delta-Neutral Funding Rate Spreads", svg_land)
 
-        # Test SQLite alert deduplication & anti-flood cap using isolated temp DB
+        # Test SQLite alert deduplication, entry/exit specs, EXIT WATCH & anti-flood cap using isolated temp DB
         with tempfile.TemporaryDirectory() as tmpdir:
             tmp_db = Path(tmpdir) / "test_state.db"
             first_run = dispatch_alerts(snap, dry_run=True, db_path=tmp_db)
             self.assertEqual(first_run["alerts_triggered"], 6)  # Top 3 pro + Top 3 free cap
+            pro_previews = [a["preview"] for a in first_run["alerts"] if a["tier"] == "pro"]
+            self.assertIn("Entry Price Basis:", pro_previews[0])
+            self.assertIn("Exit Rule:", pro_previews[0])
+
             second_run = dispatch_alerts(snap, dry_run=True, db_path=tmp_db)
             self.assertGreaterEqual(second_run["dedup_skipped"], 6)
             first_keys = {(a["tier"], a["symbol"]) for a in first_run["alerts"]}
             second_keys = {(a["tier"], a["symbol"]) for a in second_run["alerts"]}
             self.assertTrue(first_keys.isdisjoint(second_keys))
+
+            # Simulate spread compression on first tracked VIP symbol -> must trigger 1 EXIT WATCH
+            watched_sym = first_run["alerts"][0]["symbol"]
+            compressed_snap = json.loads(json.dumps(snap))
+            for vdata in compressed_snap["markets"][watched_sym]["venues"].values():
+                vdata["apr"] = 5.0
+            exit_run = dispatch_alerts(compressed_snap, dry_run=True, db_path=tmp_db)
+            self.assertGreaterEqual(exit_run["exit_watches_triggered"], 1)
+            self.assertTrue(any(e["symbol"] == watched_sym and "EXIT WATCH" in e["preview"] for e in exit_run["exit_alerts"]))
 
         # Test daily social content factory (x_thread, shorts_script, captions_and_launch, newsletter)
         content = generate_daily_content_pack(snap, send_newsletter=False)

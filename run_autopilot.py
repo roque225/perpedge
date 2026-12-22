@@ -91,6 +91,7 @@ def main() -> None:
     alert_stats = dispatch_alerts(snapshot=snapshot, dry_run=(args.dry_run_alerts or args.offline))
     print(
         f"      Triggered: {alert_stats['alerts_triggered']} alerts | "
+        f"Exit watches: {alert_stats.get('exit_watches_triggered', 0)} | "
         f"Cooldown-skipped: {alert_stats['dedup_skipped']}"
     )
 
