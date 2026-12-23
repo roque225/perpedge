@@ -108,6 +108,8 @@ def _upsert_watch(conn: sqlite3.Connection, opp: Dict[str, Any]) -> None:
 def _fmt_px(px: float) -> str:
     if not px or px <= 0:
         return "N/A"
+    if px < 0.0001:
+        return f"${px:.8f}"
     if px < 0.001:
         return f"${px:.7f}"
     if px < 1.0:

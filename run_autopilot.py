@@ -28,6 +28,7 @@ if str(BASE_DIR) not in sys.path:
 from engine.market_data import collect_market_snapshot
 from generator.build_site import build_site, DIST_DIR
 from bot.alert_engine import dispatch_alerts
+from bot.squeeze_engine import dispatch_squeeze_watches
 from bot.content_factory import generate_daily_content_pack
 from bot.x_autoposter import run_x_autoposter
 from bot.video_factory import render_vertical_mp4
@@ -87,12 +88,22 @@ def main() -> None:
         f"{build_stats['cards_generated']} SVG cards in {build_stats['dist_dir']}"
     )
 
-    print("[3/5] Running automated alert engine (SQLite deduplicated)...")
+    print("[3/5] Running automated alert engine (Funding Arb + 4H Quant Squeeze Watch)...")
     alert_stats = dispatch_alerts(snapshot=snapshot, dry_run=(args.dry_run_alerts or args.offline))
     print(
-        f"      Triggered: {alert_stats['alerts_triggered']} alerts | "
+        f"      Funding Arb -> Triggered: {alert_stats['alerts_triggered']} alerts | "
         f"Exit watches: {alert_stats.get('exit_watches_triggered', 0)} | "
         f"Cooldown-skipped: {alert_stats['dedup_skipped']}"
+    )
+    sq_stats = dispatch_squeeze_watches(
+        snapshot=snapshot,
+        live=use_live,
+        dry_run=(args.dry_run_alerts or args.offline),
+    )
+    print(
+        f"      Quant Squeeze -> Scored: {sq_stats['candidates_scored']} | "
+        f"Triggered: {sq_stats['squeezes_triggered']} | "
+        f"Outcomes: {sq_stats['outcomes_triggered']}"
     )
 
     print("[4/5] Generating daily social content & newsletter pack...")

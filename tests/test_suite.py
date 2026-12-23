@@ -22,6 +22,7 @@ from engine.calculators import (
 from engine.market_data import collect_market_snapshot
 from generator.build_site import build_site, DIST_DIR
 from bot.alert_engine import dispatch_alerts
+from bot.squeeze_engine import dispatch_squeeze_watches, compute_atr, compute_rsi
 from bot.content_factory import generate_daily_content_pack
 from bot.x_autoposter import build_oauth1_header, compose_tweet, run_x_autoposter
 from bot.video_factory import build_video_scenes, generate_ambient_bed_wav
@@ -256,6 +257,67 @@ class TestEndToEndPipeline(unittest.TestCase):
             d2 = distribute_daily_video(snap, tmp_mp4, dry_run=True, min_hours=7, db_path=tmp_db)
             self.assertEqual(d2["make_status"], "cooldown_skipped")
             self.assertEqual(d2["telegram_status"], "cooldown_skipped")
+
+    def test_quant_squeeze_watch_and_outcome_tracking(self):
+        # Synthetic downtrending 4H candles (oversold RSI + valid ATR) with extreme negative funding
+        base_ts = 1_700_000_000_000
+        candles = []
+        px = 100.0
+        for i in range(25):
+            o = px
+            c = px - 0.8 if i < 24 else px + 0.5  # Coiled downtrend + latest bounce
+            h = max(o, c) + 0.6
+            l = min(o, c) - 0.6
+            candles.append({"t": base_ts + i * 14_400_000, "o": o, "h": h, "l": l, "c": c})
+            px = c
+
+        self.assertGreater(compute_atr(candles), 1.0)
+        self.assertLess(compute_rsi([c["c"] for c in candles]), 40.0)
+
+        synth_snap = {
+            "generated_at_utc": "2026-12-22T12:00:00Z",
+            "markets": {
+                "INJ": {
+                    "mark_price": candles[-1]["c"],
+                    "venues": {
+                        "kraken": {"apr": -55.0, "rate_8h_pct": -0.05, "interval_h": 1},
+                        "hyperliquid": {"apr": -28.0, "rate_8h_pct": -0.025, "interval_h": 1},
+                        "okx": {"apr": -18.0, "rate_8h_pct": -0.016, "interval_h": 8},
+                    },
+                }
+            },
+        }
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_db = Path(tmpdir) / "sq_state.db"
+            r1 = dispatch_squeeze_watches(
+                synth_snap, live=False, dry_run=True, db_path=tmp_db, candles_override={"INJ": candles}
+            )
+            self.assertEqual(r1["candidates_scored"], 1)
+            self.assertEqual(r1["squeezes_triggered"], 2)  # 1 VIP + 1 Free teaser
+            vip_msg = [a["preview"] for a in r1["alerts"] if a["tier"] == "pro"][0]
+            self.assertIn("Short Squeeze Watch", vip_msg)
+            self.assertIn("Invalidation Ref:", vip_msg)
+            self.assertIn("Target 1 (1.5R):", vip_msg)
+            self.assertIn("not financial advice", vip_msg.lower())
+
+            # Re-run within 12h cooldown -> no duplicate alerts
+            r2 = dispatch_squeeze_watches(
+                synth_snap, live=False, dry_run=True, db_path=tmp_db, candles_override={"INJ": candles}
+            )
+            self.assertEqual(r2["squeezes_triggered"], 0)
+
+            # Simulate future candle hitting Target 1 (1.5R) -> must emit T1 outcome alert
+            t1_px = r1["setups"][0]["target_1"]
+            future_ts = int(4_000_000_000_000)
+            hit_candles = list(candles) + [
+                {"t": future_ts, "o": candles[-1]["c"], "h": t1_px + 0.5, "l": candles[-1]["c"], "c": t1_px + 0.2}
+            ]
+            r3 = dispatch_squeeze_watches(
+                synth_snap, live=False, dry_run=True, db_path=tmp_db, candles_override={"INJ": hit_candles}
+            )
+            self.assertEqual(r3["outcomes_triggered"], 1)
+            self.assertEqual(r3["outcomes"][0]["outcome"], "T1")
+            self.assertIn("TARGET 1 (1.5R) REACHED", r3["outcomes"][0]["preview"])
 
 
 if __name__ == "__main__":
