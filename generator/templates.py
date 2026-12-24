@@ -802,6 +802,8 @@ def render_base_layout(
   </div>
 
   <script src="{prefix}assets/app.js"></script>
+  <!-- Cloudflare Web Analytics -->
+  <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{{"token": "62fa6d63049a4f22bd3bf7d5824606ce"}}'></script>
 </body>
 </html>
 """
