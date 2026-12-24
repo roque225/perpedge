@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Dict, Any, Tuple
 
 from engine.market_data import BASE_DIR
+from bot.video_factory import select_video_mode, _fmt_px
 
 STATE_DB = BASE_DIR / "data" / "state.db"
 
@@ -63,28 +64,90 @@ def build_multipart_form(
     return body, header
 
 
-def build_video_metadata(snapshot: Dict[str, Any], site_cfg: Dict[str, Any]) -> Dict[str, str]:
-    """Construct platform-ready YouTube Shorts, Instagram Reels, and TikTok metadata (3 rotating daily angles)."""
-    opps = snapshot.get("opportunities", [])
-    top = opps[0]
-    neg_best = sorted(opps, key=lambda o: o["long_apr"])[0]
+def build_video_metadata(snapshot: Dict[str, Any], site_cfg: Dict[str, Any], mode: str = "") -> Dict[str, str]:
+    """Construct platform-ready YouTube Shorts, Instagram Reels, and TikTok metadata (1x/day alternating modes)."""
     domain = site_cfg["domain"].rstrip("/")
     tg = site_cfg.get("telegram_channel", "https://t.me/PerpEdgeLive")
     date_str = snapshot["generated_at_utc"][:10]
+    active_mode = mode or select_video_mode(snapshot)
+    setups = snapshot.get("squeeze_setups") or []
+
+    if active_mode == "squeeze" and setups:
+        s = setups[0]
+        is_bull = s["direction"] == "SHORT_SQUEEZE"
+        crowded = s["neg_venues"] if is_bull else s["pos_venues"]
+        total_v = max(1, s["total_venues"])
+        if is_bull:
+            title = f"Why {crowded}/{total_v} Exchanges Are Crowded Short on ${s['symbol']} (4H Map)"
+        else:
+            title = f"Overheated Longs on ${s['symbol']} ({s['mean_apr']:+.0f}% APR): 4H Flush Levels"
+        if len(title) > 95:
+            title = title[:92] + "..."
+
+        inv_sign = "-" if is_bull else "+"
+        tgt_sign = "+" if is_bull else "-"
+        description = (
+            f"Live 4H Quant Squeeze & Structure Map on ${s['symbol']}-PERP ({date_str}).\n\n"
+            f"Setup: {s['bias_label']} (Score {s['score']}/100)\n"
+            f"Funding Crowding: {s['crowding_text']}\n"
+            f"4H Context: Mark {_fmt_px(s['ref_price'])} | RSI {s['rsi_4h']} | ATR {s['atr_pct']}%\n"
+            f"Invalidation Ref: {_fmt_px(s['invalidation'])} ({inv_sign}{s['risk_pct']}%) | Targets: 1.5R ({tgt_sign}{s['t1_pct']}%) / 2.5R ({tgt_sign}{s['t2_pct']}%)\n\n"
+            f"Free Position Size & Liquidation Calc: {domain}/position-size-calculator/{s['slug']}/\n"
+            f"Free Live Telegram Alerts: {tg}\n\n"
+            f"Quantitative market analytics only — not financial advice.\n"
+            f"#shorts #crypto #cryptotrading #perpetualfutures #shortsqueeze #trading #defi"
+        )
+        tiktok_caption = (
+            f"{crowded}/{total_v} exchanges are crowded {'short' if is_bull else 'long'} on ${s['symbol']} right now "
+            f"(Avg {s['mean_apr']:+.0f}% APR, 4H RSI {s['rsi_4h']}). "
+            f"Free 4H squeeze radar & Half-Kelly size calc in bio ({tg.replace('https://', '')}). "
+            f"#crypto #cryptotrading #shortsqueeze #perps #tradingtips"
+        )
+        ig_caption = (
+            f"Today's 4H Quant Squeeze Radar ({date_str}):\n"
+            f"${s['symbol']}-PERP — {s['bias_label']} (Score {s['score']}/100).\n"
+            f"Funding: {s['crowding_text']} | 4H RSI: {s['rsi_4h']} | ATR: {s['atr_pct']}%.\n\n"
+            f"Always size with Half-Kelly & cap risk <= 1.5%.\n"
+            f"Free calculators & live Telegram alerts in bio! (Quantitative data only — NFA)\n"
+            f"#cryptotrading #perps #shortsqueeze #quanttrading #crypto #defi"
+        )
+        tg_caption = (
+            f"🎬 <b>Daily 4H Squeeze Short Ready ({date_str})</b>\n\n"
+            f"<b>YouTube Title:</b>\n<code>{title}</code>\n\n"
+            f"<b>TikTok / Reels Caption (copy-paste):</b>\n<code>{tiktok_caption}</code>"
+        )[:1020]
+        return {
+            "date": date_str,
+            "mode": "squeeze",
+            "symbol": s["symbol"],
+            "spread_apr": f"{abs(s['mean_apr']):.1f}",
+            "title": title,
+            "description": description,
+            "tiktok_caption": tiktok_caption,
+            "ig_caption": ig_caption,
+            "tags": "crypto,cryptotrading,perpetualfutures,shortsqueeze,fundingrate,quanttrading,altcoins",
+            "website_url": f"{domain}/position-size-calculator/{s['slug']}/",
+            "telegram_url": tg,
+            "telegram_caption": tg_caption,
+        }
+
+    opps = snapshot.get("opportunities", [])
+    top = opps[0]
+    neg_best = sorted(opps, key=lambda o: o["long_apr"])[0]
     be = top.get("breakeven_hours") or 24.0
 
     try:
         dt = datetime.strptime(snapshot["generated_at_utc"][:19], "%Y-%m-%dT%H:%M:%S")
     except Exception:
         dt = datetime.now(timezone.utc)
-    slot = (dt.timetuple().tm_yday * 3 + (dt.hour // 8)) % 3
+    slot = dt.timetuple().tm_yday % 3
 
     if slot == 1 and neg_best["long_apr"] < 0:
-        title = f"Exchanges Are Paying {abs(neg_best['long_apr']):.0f}% APR to Long ${neg_best['symbol']} Right Now #shorts"
+        title = f"Exchanges Are Paying {abs(neg_best['long_apr']):.0f}% APR to Long ${neg_best['symbol']} Today"
     elif slot == 2:
-        title = f"How Quants Spot +{top['spread_apr']:.0f}% APR Perp Spreads on ${top['symbol']} #shorts"
+        title = f"How Quant Desks Capture +{top['spread_apr']:.0f}% APR Spreads on ${top['symbol']}"
     else:
-        title = f"+{top['spread_apr']:.0f}% APR Crypto Funding Spread on ${top['symbol']} Right Now #shorts"
+        title = f"+{top['spread_apr']:.0f}% APR Perpetual Carry Spread on ${top['symbol']} (Fee Math)"
     if len(title) > 95:
         title = title[:92] + "..."
 
@@ -112,7 +175,6 @@ def build_video_metadata(snapshot: Dict[str, Any], site_cfg: Dict[str, Any]) -> 
         f"#cryptotrading #perps #defi #quanttrading #crypto #fintech"
     )
 
-    # Telegram sendVideo caption max length is 1024 chars
     tg_caption = (
         f"🎬 <b>Daily Short Ready ({date_str})</b>\n\n"
         f"<b>YouTube Title:</b>\n<code>{title}</code>\n\n"
@@ -121,13 +183,14 @@ def build_video_metadata(snapshot: Dict[str, Any], site_cfg: Dict[str, Any]) -> 
 
     return {
         "date": date_str,
+        "mode": "funding_arb",
         "symbol": top["symbol"],
         "spread_apr": f"{top['spread_apr']:.1f}",
         "title": title,
         "description": description,
         "tiktok_caption": tiktok_caption,
         "ig_caption": ig_caption,
-        "tags": "shorts,crypto,cryptotrading,perpetualfutures,defi,hyperliquid,fundingrate,altcoins",
+        "tags": "crypto,cryptotrading,perpetualfutures,defi,hyperliquid,fundingrate,altcoins",
         "website_url": f"{domain}/",
         "telegram_url": tg,
         "telegram_caption": tg_caption,
@@ -151,7 +214,7 @@ def _init_video_db(db_path: Path = STATE_DB) -> sqlite3.Connection:
     return conn
 
 
-def _can_send_channel(conn: sqlite3.Connection, channel: str, min_hours: int = 7) -> bool:
+def _can_send_channel(conn: sqlite3.Connection, channel: str, min_hours: int = 22) -> bool:
     cur = conn.execute(
         "SELECT sent_at_utc FROM sent_videos WHERE channel = ? ORDER BY id DESC LIMIT 1",
         (channel,),
@@ -218,10 +281,10 @@ def distribute_daily_video(
     video_path: Path,
     video_url: str = "",
     dry_run: bool = False,
-    min_hours: int = 7,
+    min_hours: int = 22,
     db_path: Path = STATE_DB,
 ) -> Dict[str, Any]:
-    """Push rendered daily_short.mp4 to Make.com Webhook (clean JSON + public video_url) and/or Telegram (3x/day)."""
+    """Push rendered daily_short.mp4 to Make.com Webhook (clean JSON + public video_url) and/or Telegram (1x/day)."""
     if not video_path.exists():
         return {"make_status": "no_video", "telegram_status": "no_video"}
 
@@ -308,7 +371,7 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description="Distribute rendered PerpEdge MP4 Short")
     p.add_argument("--video", required=True, help="Path to rendered MP4 file")
     p.add_argument("--video-url", default="", help="Public direct HTTPS URL to the MP4 file")
-    p.add_argument("--force", action="store_true", help="Bypass 7h cooldown")
+    p.add_argument("--force", action="store_true", help="Bypass 22h (1x/day) cooldown")
     p.add_argument("--dry-run", action="store_true", help="Do not send network requests")
     args = p.parse_args()
 
@@ -319,6 +382,6 @@ if __name__ == "__main__":
         video_path=Path(args.video),
         video_url=args.video_url.strip(),
         dry_run=args.dry_run,
-        min_hours=(0 if args.force else 7),
+        min_hours=(0 if args.force else 22),
     )
     print(f"Video distribution result -> Make.com: {res['make_status']} | Telegram Video: {res['telegram_status']}")

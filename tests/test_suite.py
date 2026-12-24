@@ -237,10 +237,44 @@ class TestEndToEndPipeline(unittest.TestCase):
         with open(BASE_DIR / "config" / "site.json", "r", encoding="utf-8") as f:
             site_cfg = json.load(f)
 
-        meta = build_video_metadata(snap, site_cfg)
-        self.assertLessEqual(len(meta["title"]), 100)
+        meta = build_video_metadata(snap, site_cfg, mode="funding_arb")
+        self.assertEqual(meta["mode"], "funding_arb")
+        self.assertLessEqual(len(meta["title"]), 95)
         self.assertLessEqual(len(meta["telegram_caption"]), 1024)
-        self.assertIn("#shorts", meta["title"].lower())
+        self.assertNotIn("#shorts", meta["title"].lower())
+        self.assertIn("#shorts", meta["description"].lower())
+
+        # Also test alternating 4H Quant Squeeze video mode scenes & metadata
+        sq_snap = json.loads(json.dumps(snap))
+        sq_snap["squeeze_setups"] = [{
+            "symbol": "PEPE",
+            "slug": "pepe",
+            "direction": "SHORT_SQUEEZE",
+            "bias_label": "Short Squeeze Watch (Contrarian Bullish)",
+            "score": 92,
+            "mean_apr": -35.9,
+            "neg_venues": 7,
+            "pos_venues": 0,
+            "total_venues": 8,
+            "crowding_text": "Avg -35.9% APR (7/8 venues negative · min -80.9%)",
+            "ref_price": 0.00000385,
+            "invalidation": 0.00000368,
+            "target_1": 0.00000410,
+            "target_2": 0.00000427,
+            "risk_pct": 4.4,
+            "t1_pct": 6.6,
+            "t2_pct": 11.0,
+            "rsi_4h": 43.0,
+            "atr_pct": 2.9,
+            "range_pos_pct": 3.5,
+        }]
+        sq_scenes = build_video_scenes(sq_snap, site_cfg, mode="squeeze")
+        self.assertEqual(len(sq_scenes), 4)
+        self.assertEqual(sq_scenes[1]["id"], "squeeze_ladder")
+        sq_meta = build_video_metadata(sq_snap, site_cfg, mode="squeeze")
+        self.assertEqual(sq_meta["mode"], "squeeze")
+        self.assertIn("7/8 Exchanges Are Crowded Short", sq_meta["title"])
+        self.assertNotIn("#shorts", sq_meta["title"].lower())
 
         body, ctype = build_multipart_form({"title": meta["title"]}, "video", "test.mp4", b"FAKE_MP4_BYTES")
         self.assertIn("multipart/form-data; boundary=", ctype)
@@ -251,10 +285,10 @@ class TestEndToEndPipeline(unittest.TestCase):
             tmp_mp4 = Path(tmpdir) / "daily_short.mp4"
             tmp_mp4.write_bytes(b"FAKE_MP4_BYTES")
             tmp_db = Path(tmpdir) / "vid_state.db"
-            d1 = distribute_daily_video(snap, tmp_mp4, dry_run=True, min_hours=7, db_path=tmp_db)
+            d1 = distribute_daily_video(snap, tmp_mp4, dry_run=True, min_hours=22, db_path=tmp_db)
             self.assertEqual(d1["make_status"], "dry_run")
             self.assertEqual(d1["telegram_status"], "dry_run")
-            d2 = distribute_daily_video(snap, tmp_mp4, dry_run=True, min_hours=7, db_path=tmp_db)
+            d2 = distribute_daily_video(snap, tmp_mp4, dry_run=True, min_hours=22, db_path=tmp_db)
             self.assertEqual(d2["make_status"], "cooldown_skipped")
             self.assertEqual(d2["telegram_status"], "cooldown_skipped")
 

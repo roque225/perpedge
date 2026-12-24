@@ -25,7 +25,7 @@ BASE_DIR = Path(__file__).resolve().parent
 if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
-from engine.market_data import collect_market_snapshot
+from engine.market_data import collect_market_snapshot, DATA_OUT_PATH
 from generator.build_site import build_site, DIST_DIR
 from bot.alert_engine import dispatch_alerts
 from bot.squeeze_engine import dispatch_squeeze_watches
@@ -61,7 +61,7 @@ def main() -> None:
     parser.add_argument("--dry-run-alerts", action="store_true", help="Do not send external Telegram/Discord requests")
     parser.add_argument("--send-newsletter", action="store_true", help="Send HTML digest via Resend if configured")
     parser.add_argument("--render-video", action="store_true", help="Render 1080x1920 vertical MP4 Short (requires ffmpeg + pillow)")
-    parser.add_argument("--force-video", action="store_true", help="Bypass 7h cooldown when distributing video (manual test)")
+    parser.add_argument("--force-video", action="store_true", help="Bypass 22h (1x/day) cooldown when distributing video (manual test)")
     parser.add_argument("--skip-video-send", action="store_true", help="Render MP4 without immediately calling video_distributor")
     parser.add_argument("--serve", action="store_true", help="Serve built dist/ folder locally for preview")
     parser.add_argument("--port", type=int, default=8080, help="Local preview port (default: 8080)")
@@ -105,6 +105,11 @@ def main() -> None:
         f"Triggered: {sq_stats['squeezes_triggered']} | "
         f"Outcomes: {sq_stats['outcomes_triggered']}"
     )
+    if sq_stats.get("setups"):
+        snapshot["squeeze_setups"] = sq_stats["setups"]
+        DATA_OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
+        with open(DATA_OUT_PATH, "w", encoding="utf-8") as f:
+            json.dump(snapshot, f, indent=2)
 
     print("[4/5] Generating daily social content & newsletter pack...")
     content_stats = generate_daily_content_pack(snapshot=snapshot, send_newsletter=args.send_newsletter)
@@ -124,12 +129,12 @@ def main() -> None:
         v_stats = render_vertical_mp4(snapshot, site_cfg, mp4_path)
         print(f"      Video status: {v_stats['status']} | Rendered: {v_stats['rendered']}" + (f" | {v_stats.get('duration_sec')}s ({v_stats.get('size_kb')} KB) -> {v_stats.get('path')}" if v_stats.get("rendered") else ""))
         if v_stats.get("rendered") and not args.skip_video_send:
-            print("[7/7] Distributing Short video (Make.com Webhook + Telegram, 3x/day · 7h cooldown)...")
+            print("[7/7] Distributing Short video (Make.com Webhook + Telegram, 1x/day · 22h cooldown)...")
             dist_stats = distribute_daily_video(
                 snapshot=snapshot,
                 video_path=mp4_path,
                 dry_run=(args.dry_run_alerts or args.offline),
-                min_hours=(0 if args.force_video else 7),
+                min_hours=(0 if args.force_video else 22),
             )
             print(f"      Make.com: {dist_stats['make_status']} | Telegram Video: {dist_stats['telegram_status']}")
 
