@@ -28,7 +28,7 @@ if str(BASE_DIR) not in sys.path:
 from engine.market_data import collect_market_snapshot, DATA_OUT_PATH
 from generator.build_site import build_site, DIST_DIR
 from bot.alert_engine import dispatch_alerts
-from bot.squeeze_engine import dispatch_squeeze_watches
+from bot.squeeze_engine import dispatch_squeeze_watches, scan_squeeze_setups
 from bot.content_factory import generate_daily_content_pack
 from bot.x_autoposter import run_x_autoposter
 from bot.video_factory import render_vertical_mp4
@@ -81,6 +81,15 @@ def main() -> None:
     if snapshot.get("venue_errors"):
         print(f"      Venue errors (non-fatal): {snapshot['venue_errors']}")
 
+    # Pre-scan live 4H Quant Squeeze setups once so homepage, funding.json, alerts & video all share them
+    sq_candles = None
+    if use_live:
+        sq_setups, sq_candles = scan_squeeze_setups(snapshot, live=True)
+        snapshot["squeeze_setups"] = sq_setups
+        DATA_OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
+        with open(DATA_OUT_PATH, "w", encoding="utf-8") as f:
+            json.dump(snapshot, f, indent=2)
+
     print("[2/5] Building programmatic SEO site + SVG social cards...")
     build_stats = build_site(snapshot=snapshot)
     print(
@@ -99,17 +108,13 @@ def main() -> None:
         snapshot=snapshot,
         live=use_live,
         dry_run=(args.dry_run_alerts or args.offline),
+        candles_override=sq_candles,
     )
     print(
         f"      Quant Squeeze -> Scored: {sq_stats['candidates_scored']} | "
         f"Triggered: {sq_stats['squeezes_triggered']} | "
         f"Outcomes: {sq_stats['outcomes_triggered']}"
     )
-    if sq_stats.get("setups"):
-        snapshot["squeeze_setups"] = sq_stats["setups"]
-        DATA_OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
-        with open(DATA_OUT_PATH, "w", encoding="utf-8") as f:
-            json.dump(snapshot, f, indent=2)
 
     print("[4/5] Generating daily social content & newsletter pack...")
     content_stats = generate_daily_content_pack(snapshot=snapshot, send_newsletter=args.send_newsletter)

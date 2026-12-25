@@ -12,12 +12,12 @@ def esc(val: Any) -> str:
 def fmt_price(p: float) -> str:
     if p == 0:
         return "$0.00"
+    if p < 0.0001:
+        return f"${p:.8f}"
     if p < 0.001:
         return f"${p:.7f}"
     if p < 1:
         return f"${p:.4f}"
-    if p < 100:
-        return f"${p:,.2f}"
     return f"${p:,.2f}"
 
 
@@ -878,17 +878,80 @@ def render_home_page(
     )
     live_cnt = len(snapshot.get("live_venues", []))
     venue_sub = f"{live_cnt} live feeds · 1h/4h/8h normalized" if live_cnt else "Normalized 1h, 4h &amp; 8h rates"
+    tg_url = site_cfg.get("telegram_channel", "https://t.me/PerpEdgeLive")
+
+    # Build live 4H Quant Squeeze & Crowding Radar cards (top 2 free + VIP teaser)
+    squeeze_setups = snapshot.get("squeeze_setups") or []
+    squeeze_cards_html = []
+    for s_idx, sq in enumerate(squeeze_setups[:3]):
+        is_bull = sq.get("direction") == "SHORT_SQUEEZE"
+        pill_cls = "pill-long" if is_bull else "pill-short"
+        dir_lbl = "Short Squeeze Watch" if is_bull else "Long Flush Watch"
+        inv_sign = "-" if is_bull else "+"
+        tgt_sign = "+" if is_bull else "-"
+        if s_idx < 2:
+            levels_html = f"""
+            <div class="result-rows" style="margin:6px 0;">
+              <div class="result-row"><span>4H Mark / RSI / ATR</span><strong class="mono">{fmt_price(sq['ref_price'])} · RSI {sq['rsi_4h']} · {sq['atr_pct']}%</strong></div>
+              <div class="result-row"><span>Invalidation Ref</span><strong class="mono neg">{fmt_price(sq['invalidation'])} ({inv_sign}{sq['risk_pct']}%)</strong></div>
+              <div class="result-row"><span>Target 1 (1.5R) / Target 2 (2.5R)</span><strong class="mono pos">{tgt_sign}{sq['t1_pct']}% / {tgt_sign}{sq['t2_pct']}%</strong></div>
+            </div>
+            <a href="position-size-calculator/{esc(sq['slug'])}/" class="btn btn-secondary btn-sm" style="margin-top:auto;">Size {esc(sq['symbol'])} Setup (Half-Kelly) →</a>"""
+        else:
+            levels_html = f"""
+            <div class="result-rows" style="margin:6px 0;filter:blur(4px);user-select:none;opacity:0.65;">
+              <div class="result-row"><span>Invalidation Ref</span><strong class="mono neg">$0.0000 (-4.2%)</strong></div>
+              <div class="result-row"><span>Target 1 (1.5R) / Target 2 (2.5R)</span><strong class="mono pos">+6.3% / +10.5%</strong></div>
+            </div>
+            <button type="button" onclick="openProModal()" class="btn btn-primary btn-sm" style="margin-top:auto;">Unlock All VIP 4H Maps →</button>"""
+        squeeze_cards_html.append(f"""
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <strong style="font-size:16px;">{esc(sq['symbol'])}-PERP</strong>
+            <span class="pill {pill_cls}">{dir_lbl} · {sq['score']}/100</span>
+          </div>
+          <div style="font-size:12.5px;color:var(--muted);">{esc(sq['crowding_text'])}</div>
+          {levels_html}
+        </div>""")
+
+    if squeeze_cards_html:
+        squeeze_section = f"""
+    <section id="squeeze-radar" class="panel">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">Live 4H Quant Squeeze &amp; Funding Crowding Radar</h2>
+          <div style="font-size:13px;color:var(--muted);">Multi-exchange extreme funding combined with live 4H ATR/RSI structure. Quantitative analytics only — not financial advice.</div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <a href="{esc(tg_url)}" target="_blank" rel="noopener" class="btn btn-primary btn-sm">⚡ Free Telegram Alerts</a>
+          <a href="pro/" class="btn btn-secondary btn-sm">VIP Auto-Tracking →</a>
+        </div>
+      </div>
+      <div class="cards-3">{''.join(squeeze_cards_html)}</div>
+    </section>"""
+    else:
+        squeeze_section = f"""
+    <section id="squeeze-radar" class="panel">
+      <div class="panel-header" style="margin-bottom:0;">
+        <div>
+          <h2 class="panel-title">4H Quant Squeeze &amp; Crowding Radar · Market Balanced</h2>
+          <div style="font-size:13px;color:var(--muted);">No extreme multi-exchange crowding (&ge;55/100 confluence score) right now. Join Telegram to get alerted the moment crowded shorts or longs form.</div>
+        </div>
+        <a href="{esc(tg_url)}" target="_blank" rel="noopener" class="btn btn-primary btn-sm">⚡ Join Free Telegram Radar</a>
+      </div>
+    </section>"""
 
     body = f"""
     <section class="hero">
-      <div class="eyebrow"><span class="pulse-dot"></span>Live Delta-Neutral Yield Radar</div>
+      <div class="eyebrow"><span class="pulse-dot"></span>Live Delta-Neutral &amp; 4H Quant Radar</div>
       <h1>Capture <span class="gradient-text">Perpetual Funding Arbitrage</span><br/>Across {len(exchanges)} Top Crypto Perp Exchanges</h1>
-      <p class="lead">Compare normalized annualized funding spreads in real time, verify round-trip fee break-even hours, and calculate exact liquidation &amp; position sizing before deploying capital.</p>
+      <p class="lead">Compare normalized annualized funding spreads in real time, spot crowded 4H short squeezes, verify fee break-even hours, and calculate exact liquidation &amp; position sizing—100% free, no signup.</p>
       <div style="display:flex;gap:12px;flex-wrap:wrap;">
         <a href="#screener" class="btn btn-primary">View Live Arb Screener ↓</a>
-        <a href="liquidation-calculator/btc/" class="btn btn-secondary">Liquidation Calculator</a>
-        <a href="position-size-calculator/btc/" class="btn btn-secondary">Position Size &amp; Kelly</a>
-        <a href="pro/" class="btn btn-ghost">Get Pro Alerts (${site_cfg['pricing']['pro_monthly_usd']}/mo)</a>
+        <a href="{esc(tg_url)}" target="_blank" rel="noopener" class="btn btn-secondary">⚡ Free Live Telegram Alerts</a>
+        <a href="#squeeze-radar" class="btn btn-secondary">4H Squeeze Radar</a>
+        <a href="liquidation-calculator/btc/" class="btn btn-ghost">Liquidation Calc</a>
+        <a href="pro/" class="btn btn-ghost">VIP Pro (${site_cfg['pricing']['pro_monthly_usd']}/mo)</a>
       </div>
 
       <div class="kpi-grid">
@@ -953,14 +1016,17 @@ def render_home_page(
       </div>
 
       <div id="screener-paywall" class="paywall-banner">
-        <h3 style="font-size:20px;margin-bottom:6px;">Unlock All {len(opps)} Live Perpetual Pairs + Sub-5-Minute Telegram Alerts</h3>
-        <p style="color:var(--muted);font-size:14px;max-width:560px;margin:0 auto 16px;">Top 6 setups are free forever. Upgrade to PerpEdge Pro to unlock all blurred altcoin &amp; memecoin funding spreads, instant CSV downloads, and private Telegram/Webhook alerts.</p>
+        <h3 style="font-size:20px;margin-bottom:6px;">Unlock All {len(opps)} Live Perpetual Pairs + VIP Entry/Exit Telegram Alerts</h3>
+        <p style="color:var(--muted);font-size:14px;max-width:560px;margin:0 auto 16px;">Top 6 setups are free forever. Upgrade to PerpEdge Pro to unlock all blurred altcoin &amp; memecoin spreads, instant CSV downloads, Entry Price Basis %, EXIT WATCH alerts, and VIP 4H Squeeze levels.</p>
         <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
-          <button type="button" onclick="openProModal()" class="btn btn-primary">Unlock Pro (${site_cfg['pricing']['pro_monthly_usd']}/mo or USDC)</button>
-          <a href="pro/#kit" class="btn btn-secondary">Or Get the Python Risk Kit (${site_cfg['pricing']['digital_kit_usd']} one-time)</a>
+          <button type="button" onclick="openProModal()" class="btn btn-primary">Unlock Pro (${site_cfg['pricing']['pro_monthly_usd']}/mo)</button>
+          <a href="{esc(tg_url)}" target="_blank" rel="noopener" class="btn btn-secondary">Join Free Telegram First</a>
+          <a href="pro/#kit" class="btn btn-ghost">Python Risk Kit (${site_cfg['pricing']['digital_kit_usd']} once)</a>
         </div>
       </div>
     </section>
+
+    {squeeze_section}
 
     <section class="panel">
       <div class="panel-header">
@@ -1568,7 +1634,7 @@ def render_pro_page(
           <li>✓ Top 6 funding arbitrage spreads</li>
           <li>✓ All 25 coin liquidation calculators</li>
           <li>✓ Position sizing &amp; Half-Kelly tools</li>
-          <li>✓ Public Telegram alerts (&ge;35% APR)</li>
+          <li>✓ Public Telegram alerts (&ge;25% APR) &amp; 4H Squeeze radar</li>
         </ul>
         <a href="../" class="btn btn-secondary" style="margin-top:auto;">Use Free Screener</a>
       </div>
@@ -1581,10 +1647,10 @@ def render_pro_page(
         <div class="kpi-val mono">${p['pro_monthly_usd']}<span style="font-size:14px;color:var(--muted)">/mo</span></div>
         <p style="font-size:13.5px;color:var(--muted);">Or <strong>${p['pro_annual_usd']}/yr</strong> (save 35%). Cancel anytime.</p>
         <ul style="list-style:none;display:grid;gap:8px;font-size:13.5px;margin:10px 0 18px;">
-          <li>✓ <strong>All 25+ perpetual pairs</strong> unlocked</li>
-          <li>✓ Private VIP Telegram &amp; Discord alerts (&ge;15% APR)</li>
-          <li>✓ Instant CSV screener exports</li>
-          <li>✓ Live multi-venue coverage across 9 CEX &amp; DEX feeds</li>
+          <li>✓ <strong>All 25+ pairs across 9 live exchanges</strong> unlocked + CSV export</li>
+          <li>✓ VIP Telegram Arb alerts (&ge;15% APR) with Entry Basis % &amp; auto <strong>EXIT WATCH</strong></li>
+          <li>✓ VIP <strong>4H Quant Squeeze Watch</strong> (Ref Zone, Invalidation, 1.5R/2.5R &amp; outcome alerts)</li>
+          <li>✓ Instant license key + private VIP Telegram invite via Polar.sh</li>
         </ul>
         <div style="display:grid;gap:8px;margin-top:auto;">
           <a href="{esc(p['polar_pro_monthly_url'])}" target="_blank" rel="noopener" class="btn btn-primary">Start Pro (${p['pro_monthly_usd']}/mo · Card)</a>

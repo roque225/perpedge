@@ -41,6 +41,13 @@ def build_site(snapshot: Dict[str, Any] = None, live: bool = False) -> Dict[str,
 
     if snapshot is None:
         snapshot = collect_market_snapshot(live=live, save=True)
+    if live and "squeeze_setups" not in snapshot:
+        try:
+            from bot.squeeze_engine import scan_squeeze_setups
+            sq_setups, _ = scan_squeeze_setups(snapshot, live=True)
+            snapshot["squeeze_setups"] = sq_setups
+        except Exception:
+            pass
 
     # 1. Shared static assets, crisp PE favicon & live JSON data feed
     _write(DIST_DIR / "assets" / "style.css", SITE_CSS)
